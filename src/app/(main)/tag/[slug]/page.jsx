@@ -89,12 +89,13 @@ export default async function TagPage({ params }) {
                     aria-label={`محصولات برچسب ${tag.title}`}
                     className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5"
                 >
-                    {products.map((product) => (
-                        <ProductCard
-                            key={product.id}
-                            product={product}
-                        />
-                    ))}
+                    {products.map((product, index) => (
+                            <ProductCard
+                                key={product.id}
+                                product={product}
+                                eager={index === 0}
+                            />
+                        ))}
                 </section>
             )}
         </main>

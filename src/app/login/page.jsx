@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
 import TurnstileCaptcha from "@/components/TurnstileCaptcha";
+import Image from "next/image";
 
 function getSafeRedirect(value) {
   if (!value || !value.startsWith("/") || value.startsWith("//")) {
@@ -196,10 +197,13 @@ function LoginContent() {
 
       <div className="card w-full max-w-md p-6 sm:p-8">
         <div className="mb-6 flex justify-center">
-          <img
+          <Image
             src="/images/logo.png"
+            width={64}
+            height={64}
+            alt="لوگوی برجک"
+            priority
             className="h-16 w-16 rounded-2xl object-cover"
-            alt="لوگو برجک"
           />
         </div>
 

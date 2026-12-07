@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { Download, Plus, Share2, X } from "lucide-react";
 
 // ---------------------------------------------------------
@@ -19,6 +20,24 @@ const DECLINED_COOLDOWN = 14 * 24 * 60 * 60 * 1000;
 const LEGACY_COOLDOWN = 24 * 60 * 60 * 1000;
 
 const MAX_SHOWS = 3;
+
+// ---------------------------------------------------------
+// Device detection
+// ---------------------------------------------------------
+
+function detectIOS() {
+    if (typeof navigator === "undefined") {
+        return false;
+    }
+
+    return (
+        /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (
+            navigator.platform === "MacIntel" &&
+            navigator.maxTouchPoints > 1
+        )
+    );
+}
 
 // ---------------------------------------------------------
 // Storage helpers
@@ -100,11 +119,13 @@ async function checkBorjakInstalled() {
     try {
         const apps = await navigator.getInstalledRelatedApps();
 
-        const installed = apps.some(
-            (app) =>
-                app.platform === "play" &&
-                app.id === PACKAGE_ID
-        );
+        const installed =
+            Array.isArray(apps) &&
+            apps.some(
+                (app) =>
+                    app.platform === "play" &&
+                    app.id === PACKAGE_ID
+            );
 
         return {
             supported: true,
@@ -130,9 +151,12 @@ async function checkBorjakInstalled() {
 export default function InstallPrompt() {
     const [installPrompt, setInstallPrompt] = useState(null);
     const [show, setShow] = useState(false);
-    const [isIOS, setIsIOS] = useState(false);
     const [showIOSGuide, setShowIOSGuide] = useState(false);
     const [isInstalling, setIsInstalling] = useState(false);
+
+    // Safe during SSR. The component initially returns null,
+    // so the browser's device detection cannot cause hydration mismatch.
+    const isIOS = detectIOS();
 
     useEffect(() => {
         let cancelled = false;
@@ -160,20 +184,12 @@ export default function InstallPrompt() {
 
         const userAgent = window.navigator.userAgent;
 
-        const ios =
-            /iPhone|iPad|iPod/i.test(userAgent) ||
-            (
-                navigator.platform === "MacIntel" &&
-                navigator.maxTouchPoints > 1
-            );
-
+        const ios = detectIOS();
         const android = /Android/i.test(userAgent);
 
         if (!android && !ios) {
             return;
         }
-
-        setIsIOS(ios);
 
         // -------------------------------------------------
         // 3. Check saved display policy
@@ -539,9 +555,12 @@ export default function InstallPrompt() {
                             dark:ring-white/10
                         "
                     >
-                        <img
+                        <Image
                             src="/images/logo3.png"
-                            alt="برجک"
+                            alt="لوگوی برجک"
+                            width={48}
+                            height={48}
+                            sizes="48px"
                             className="h-full w-full object-cover"
                         />
                     </div>

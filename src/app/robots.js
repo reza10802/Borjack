@@ -1,6 +1,4 @@
-const BASE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://borjak.site"
-).replace(/\/+$/, "");
+import { BASE_URL } from "@/lib/site-config";
 
 export default function robots() {
   return {

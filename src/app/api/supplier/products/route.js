@@ -8,16 +8,23 @@ import {
   PricingError,
 } from "@/lib/pricing";
 
+function toInt(value, fallback, min, max) {
+  const normalized = String(value ?? "").trim();
+
+  if (!normalized) return fallback;
+
+  const number = Number(normalized);
+
+  return Number.isSafeInteger(number)
+    ? Math.min(max, Math.max(min, number))
+    : fallback;
+}
+
 const STATUS_FILTERS = {
   all: {},
   published: { isPublished: true, deletedAt: null },
   unpublished: { isPublished: false, deletedAt: null },
   archived: { deletedAt: { not: null } },
-};
-
-const toInt = (value, fallback, min, max) => {
-  const n = Number.parseInt(value ?? "", 10);
-  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
 
 function slugify(value) {
@@ -29,30 +36,47 @@ function slugify(value) {
     .replace(/^-+|-+$/g, "");
 }
 
-// GET: دریافت محصولات تأمین‌کننده جاری
+// GET: دریافت صفحه‌ای محصولات تأمین‌کننده جاری
 export async function GET(req) {
   const auth = await requireSupplier();
   if (auth.error) return auth.error;
 
   try {
     const { searchParams } = new URL(req.url);
+
     const page = toInt(searchParams.get("page"), 1, 1, 100000);
     const limit = toInt(searchParams.get("limit"), 12, 1, 50);
+    const search = (searchParams.get("search") ?? "").trim().slice(0, 100);
 
     const requestedStatus = searchParams.get("status");
     const status = Object.hasOwn(
       STATUS_FILTERS,
-      requestedStatus ?? "",
+      requestedStatus ?? ""
     )
       ? requestedStatus
       : "all";
 
+    // مالکیت همیشه از نشست معتبر تعیین می‌شود؛ پارامتر ارسالی کاربر دخیل نیست.
     const mine = { supplierId: auth.user.id };
-    const where = { ...mine, ...STATUS_FILTERS[status] };
+    const where = {
+      ...mine,
+      ...STATUS_FILTERS[status],
+      ...(search
+        ? {
+            title: {
+              contains: search,
+              mode: "insensitive",
+            },
+          }
+        : {}),
+    };
+
+    const total = await prisma.product.count({ where });
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const currentPage = Math.min(page, totalPages);
 
     const [
       items,
-      total,
       all,
       published,
       unpublished,
@@ -62,11 +86,13 @@ export async function GET(req) {
       prisma.product.findMany({
         where,
         select: PRODUCT_LIST_SELECT,
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        skip: (page - 1) * limit,
+        orderBy: [
+          { createdAt: "desc" },
+          { id: "desc" },
+        ],
+        skip: (currentPage - 1) * limit,
         take: limit,
       }),
-      prisma.product.count({ where }),
       prisma.product.count({ where: mine }),
       prisma.product.count({
         where: { ...mine, ...STATUS_FILTERS.published },
@@ -89,10 +115,10 @@ export async function GET(req) {
     return NextResponse.json({
       items,
       pagination: {
-        page,
+        page: currentPage,
         limit,
         total,
-        totalPages: Math.max(1, Math.ceil(total / limit)),
+        totalPages,
       },
       counts: {
         all,
@@ -110,7 +136,7 @@ export async function GET(req) {
 
     return NextResponse.json(
       { error: "خطا در دریافت محصولات" },
-      { status: 500 },
+      { status: 500 }
     );
   }
 }

@@ -1,8 +1,9 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Pagination from "@/components/pagination";
+import SearchInput from "@/components/SearchInput";
 
 const FILTERS = [
   { value: "all", label: "همه" },
@@ -204,6 +205,8 @@ export default function SupplierProductsPage() {
 
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
   const [loading, setLoading] = useState(true);
@@ -233,17 +236,49 @@ export default function SupplierProductsPage() {
   const [galleryUploading, setGalleryUploading] =
     useState(false);
 
+  const productFormRef = useRef(null);
+
+  // جلوگیری از ارسال درخواست با هر ضربه کیبورد
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 350);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [search]);
+
+  // پس از بازشدن فرم ویرایش، فرم را به محدوده دید منتقل می‌کنیم.
+  useEffect(() => {
+    if (!showForm || !editingProductId) return;
+
+    const frameId = window.requestAnimationFrame(() => {
+      productFormRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frameId);
+  }, [showForm, editingProductId]);
+
   // دریافت محصولات
   useEffect(() => {
     const controller = new AbortController();
 
     const fetchProducts = async () => {
+      setLoading(true);
+
       try {
         const params = new URLSearchParams({
           status,
           page: String(page),
           limit: "12",
         });
+
+        if (debouncedSearch) {
+          params.set("search", debouncedSearch);
+        }
 
         const res = await fetch(
           `/api/supplier/products?${params.toString()}`,
@@ -301,7 +336,7 @@ export default function SupplierProductsPage() {
     return () => {
       controller.abort();
     };
-  }, [status, page, reloadKey]);
+  }, [status, page, reloadKey, debouncedSearch]);
 
   // دریافت دسته‌بندی‌ها
   useEffect(() => {
@@ -1062,8 +1097,9 @@ export default function SupplierProductsPage() {
 
       {showForm && (
         <form
+          ref={productFormRef}
           onSubmit={handleSubmit}
-          className="card flex flex-col gap-5 p-4 sm:p-6"
+          className="card scroll-mt-24 flex flex-col gap-5 p-4 sm:p-6"
         >
           <div>
             <h2 className="text-lg font-bold">
@@ -1489,6 +1525,19 @@ export default function SupplierProductsPage() {
             {filter.label}
           </button>
         ))}
+      </div>
+
+      <div className="w-full max-w-xl">
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          isLoading={loading}
+          placeholder="جست‌وجوی نام کالای من..."
+          ariaLabel="جست‌وجو در کالاهای تأمین‌کننده"
+        />
+        <p className="mt-1.5 text-xs text-[var(--color-text-muted)]">
+          فقط کالاهای متعلق به حساب شما جست‌وجو می‌شوند.
+        </p>
       </div>
 
       <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3">

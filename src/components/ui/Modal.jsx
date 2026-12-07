@@ -1,7 +1,15 @@
+
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useId,
+  useRef,
+  useEffect,
+  useSyncExternalStore,
+} from "react";
+
 import { createPortal } from "react-dom";
+
 import { XMarkIcon } from "@heroicons/react/24/outline";
 
 const SIZES = {
@@ -21,6 +29,18 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(",");
 
+function subscribeToClient() {
+  return () => {};
+}
+
+function getClientSnapshot() {
+  return true;
+}
+
+function getServerSnapshot() {
+  return false;
+}
+
 export default function Modal({
   open,
   onClose,
@@ -32,22 +52,23 @@ export default function Modal({
   closeOnEscape = true,
   showCloseButton = true,
 }) {
-  const [mounted, setMounted] = useState(false);
+  const isClient = useSyncExternalStore(
+    subscribeToClient,
+    getClientSnapshot,
+    getServerSnapshot
+  );
 
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
-  const titleId = useId();
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const titleId = useId();
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
   useEffect(() => {
-    if (!open || !mounted) return;
+    if (!open || !isClient) return;
 
     const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement;
@@ -90,8 +111,10 @@ export default function Modal({
 
       if (
         event.shiftKey &&
-        (document.activeElement === first ||
-          document.activeElement === panelRef.current)
+        (
+          document.activeElement === first ||
+          document.activeElement === panelRef.current
+        )
       ) {
         event.preventDefault();
         last.focus();
@@ -104,18 +127,26 @@ export default function Modal({
       }
     };
 
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener(
+      "keydown",
+      handleKeyDown
+    );
 
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener(
+        "keydown",
+        handleKeyDown
+      );
 
       document.body.style.overflow = previousOverflow;
 
       previouslyFocused?.focus?.();
     };
-  }, [open, mounted, closeOnEscape]);
+  }, [open, isClient, closeOnEscape]);
 
-  if (!open || !mounted) return null;
+  if (!open || !isClient) {
+    return null;
+  }
 
   const modalSize = SIZES[size] || SIZES.lg;
 

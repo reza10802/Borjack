@@ -1,25 +1,22 @@
-
 import { cache } from "react";
 import { notFound } from "next/navigation";
 
 import ProductClient from "./ProductClient";
 import { safeJsonLd } from "@/lib/json-ld";
 
-const BASE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://borjak.site"
-).replace(/\/+$/, "");
+import {
+  absoluteUrl,
+} from "@/lib/site-config";
 
 const PRICE_CURRENCY = "IRR";
 
-function absoluteUrl(path) {
-  return new URL(path, `${BASE_URL}/`).toString();
-}
+// مهم:
+// IRR باید با واحد واقعی قیمت ذخیره‌شده در دیتابیس مطابقت داشته باشد.
+// تا زمان بررسی toPersianPrice و API، این مقدار را تغییر نده.
 
-// Fetch the product once per server render.
-// The API must return only published, non-deleted public products.
 const getProduct = cache(async (slug) => {
   const response = await fetch(
-    `${BASE_URL}/api/products/${encodeURIComponent(slug)}`,
+    absoluteUrl(`/api/products/${encodeURIComponent(slug)}`),
     {
       cache: "no-store",
     }
@@ -30,7 +27,9 @@ const getProduct = cache(async (slug) => {
   }
 
   if (!response.ok) {
-    throw new Error(`Product request failed: ${response.status}`);
+    throw new Error(
+      `Product request failed: ${response.status}`
+    );
   }
 
   return response.json();
@@ -47,7 +46,11 @@ function getAvailableStock(value) {
 }
 
 function getValidPrice(value) {
-  if (value === null || value === undefined || value === "") {
+  if (
+    value === null ||
+    value === undefined ||
+    value === ""
+  ) {
     return null;
   }
 
@@ -64,7 +67,11 @@ function getProductImages(product) {
   const images = Array.isArray(product.images)
     ? product.images
         .map((image) => image?.url)
-        .filter((url) => typeof url === "string" && url.length > 0)
+        .filter(
+          (url) =>
+            typeof url === "string" &&
+            url.length > 0
+        )
     : [];
 
   const imageList =
@@ -74,18 +81,26 @@ function getProductImages(product) {
         ? [product.image]
         : [];
 
-  return [...new Set(imageList.map(absoluteUrl))];
+  return [
+    ...new Set(
+      imageList.map((url) => absoluteUrl(url))
+    ),
+  ];
 }
 
 function createProductJsonLd(product, productUrl) {
-  const availableStock = getAvailableStock(product.availableStock);
+  const availableStock = getAvailableStock(
+    product.availableStock
+  );
+
   const price = getValidPrice(product.price);
+
   const productImages = getProductImages(product);
 
   const rating = Number(product.rating);
   const reviewCount = Number(product.reviewCount);
 
-  // Only use ratings that are valid and actually visible to customers.
+  // امتیاز باید واقعی و در صفحه محصول برای مشتری قابل مشاهده باشد.
   const hasValidRating =
     Number.isFinite(rating) &&
     rating >= 1 &&
@@ -96,6 +111,7 @@ function createProductJsonLd(product, productUrl) {
   const productData = {
     "@context": "https://schema.org",
     "@type": "Product",
+
     name: product.title,
     url: productUrl,
 
@@ -107,11 +123,9 @@ function createProductJsonLd(product, productUrl) {
       description: product.description,
     }),
 
-    ...(product.sku || product.id
-      ? {
-          sku: String(product.sku || product.id),
-        }
-      : {}),
+    ...(product.sku && {
+      sku: String(product.sku),
+    }),
 
     ...(product.brand?.title && {
       brand: {
@@ -138,14 +152,16 @@ function createProductJsonLd(product, productUrl) {
   if (price !== null) {
     productData.offers = {
       "@type": "Offer",
+
       url: productUrl,
+
       priceCurrency: PRICE_CURRENCY,
       price,
+
       availability:
         availableStock > 0
           ? "https://schema.org/InStock"
           : "https://schema.org/OutOfStock",
-      itemCondition: "https://schema.org/NewCondition",
     };
   }
 
@@ -162,13 +178,18 @@ function createBreadcrumbJsonLd(product, productUrl) {
     },
   ];
 
-  if (product.category?.title && product.category?.slug) {
+  if (
+    product.category?.title &&
+    product.category?.slug
+  ) {
     breadcrumbItems.push({
       "@type": "ListItem",
       position: breadcrumbItems.length + 1,
       name: product.category.title,
       item: absoluteUrl(
-        `/category/${encodeURIComponent(product.category.slug)}`
+        `/category/${encodeURIComponent(
+          product.category.slug
+        )}`
       ),
     });
   }
@@ -190,75 +211,66 @@ function createBreadcrumbJsonLd(product, productUrl) {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
 
-  try {
-    const product = await getProduct(slug);
+  const product = await getProduct(slug);
 
-    if (!product) {
-      return {
-        title: "محصول پیدا نشد",
-        robots: {
-          index: false,
-          follow: false,
-        },
-      };
-    }
-
-    const productUrl = absoluteUrl(
-      `/products/${encodeURIComponent(product.slug)}`
-    );
-
-    const description =
-      product.description || `خرید ${product.title} از فروشگاه برجک`;
-
-    const productImages = getProductImages(product);
-
+  if (!product) {
     return {
-      title: product.title,
-      description,
-
-      alternates: {
-        canonical: productUrl,
-      },
-
-      openGraph: {
-        type: "website",
-        locale: "fa_IR",
-        siteName: "برجک",
-        title: product.title,
-        description,
-        url: productUrl,
-        ...(productImages.length > 0 && {
-          images: [
-            {
-              url: productImages[0],
-              width: 1200,
-              height: 630,
-              alt: product.title,
-            },
-          ],
-        }),
-      },
-
-      twitter: {
-        card: "summary_large_image",
-        title: product.title,
-        description,
-        ...(productImages.length > 0 && {
-          images: [productImages[0]],
-        }),
-      },
-    };
-  } catch (error) {
-    console.error("Failed to generate product metadata:", error);
-
-    return {
-      title: "محصول",
+      title: "محصول پیدا نشد",
       robots: {
         index: false,
         follow: false,
       },
     };
   }
+
+  const productUrl = absoluteUrl(
+    `/products/${encodeURIComponent(product.slug)}`
+  );
+
+  const description =
+    product.description ||
+    `مشاهده مشخصات و قیمت ${product.title} در فروشگاه برجک.`;
+
+  const productImages = getProductImages(product);
+
+  return {
+    title: product.title,
+
+    description,
+
+    alternates: {
+      canonical: productUrl,
+    },
+
+    openGraph: {
+      type: "website",
+      locale: "fa_IR",
+      siteName: "برجک",
+
+      title: `${product.title} | برجک`,
+      description,
+      url: productUrl,
+
+      ...(productImages.length > 0 && {
+        images: [
+          {
+            url: productImages[0],
+            alt: product.title,
+          },
+        ],
+      }),
+    },
+
+    twitter: {
+      card: "summary_large_image",
+      title: product.title,
+      description,
+
+      ...(productImages.length > 0 && {
+        images: [productImages[0]],
+      }),
+    },
+  };
 }
 
 export default async function Page({ params }) {
@@ -274,7 +286,10 @@ export default async function Page({ params }) {
     `/products/${encodeURIComponent(product.slug)}`
   );
 
-  const productJsonLd = createProductJsonLd(product, productUrl);
+  const productJsonLd = createProductJsonLd(
+    product,
+    productUrl
+  );
 
   const breadcrumbJsonLd = createBreadcrumbJsonLd(
     product,

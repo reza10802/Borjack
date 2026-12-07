@@ -1,7 +1,9 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Pagination from "@/components/pagination";
+import SearchInput from "@/components/SearchInput";
 import { useAuth } from "@/context/AuthContext";
 import { useUI } from "@/context/UIContext";
 import Select from "react-select";
@@ -20,6 +22,7 @@ import {
 } from "@/lib/pricing";
 
 const MAX_PRODUCT_STOCK = 1000000;
+const PRODUCTS_PER_PAGE = 12;
 
 const emptyForm = {
   title: "",
@@ -163,7 +166,7 @@ function getSafeInteger(value, fallback = 0) {
 /**
  * نمایش گالری تصاویر محصولات در پنل مدیریت
  */
-function ProductImageGallery({ product }) {
+function ProductImageGallery({ product, eager = false }) {
   const [selectedImage, setSelectedImage] = useState(null);
 
   const rawImages = [
@@ -235,6 +238,7 @@ function ProductImageGallery({ product }) {
                   alt={`${product?.title || "محصول"} - تصویر ${index + 1}`}
                   fill
                   sizes="(max-width: 640px) 45vw, 180px"
+                  loading={eager && index === 0 ? "eager" : "lazy"}
                   className="object-contain p-2"
                 />
 
@@ -434,6 +438,18 @@ export default function AdminProductsPage() {
   const [editingProduct, setEditingProduct] = useState(null);
 
   const [view, setView] = useState("all");
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: PRODUCTS_PER_PAGE,
+    total: 0,
+    totalPages: 1,
+  });
+  const [reloadKey, setReloadKey] = useState(0);
+  const productFormRef = useRef(null);
+
   const [restoring, setRestoring] = useState(null);
 
   const [transferringOwnership, setTransferringOwnership] =
@@ -442,7 +458,17 @@ export default function AdminProductsPage() {
   const [moderatingProductId, setModeratingProductId] =
     useState(null);
 
-  // دریافت محصولات
+  // جلوگیری از ارسال درخواست با هر ضربه کیبورد
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 350);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [search]);
+
+  // دریافت صفحه‌ای محصولات از سرور
   useEffect(() => {
     const controller = new AbortController();
 
@@ -450,7 +476,14 @@ export default function AdminProductsPage() {
       setLoading(true);
 
       try {
-        const params = new URLSearchParams();
+        const params = new URLSearchParams({
+          page: String(page),
+          limit: String(PRODUCTS_PER_PAGE),
+        });
+
+        if (debouncedSearch) {
+          params.set("search", debouncedSearch);
+        }
 
         if (view === "archived") {
           params.set("archived", "true");
@@ -458,10 +491,8 @@ export default function AdminProductsPage() {
           params.set("reviewStatus", viewStatusMap[view]);
         }
 
-        const query = params.toString();
-
         const res = await fetch(
-          `/api/admin/products${query ? `?${query}` : ""}`,
+          `/api/admin/products?${params.toString()}`,
           {
             cache: "no-store",
             signal: controller.signal,
@@ -477,7 +508,39 @@ export default function AdminProductsPage() {
         }
 
         if (!controller.signal.aborted) {
-          setProducts(data.products || []);
+          setProducts(
+            Array.isArray(data.products) ? data.products : []
+          );
+
+          if (data.pagination) {
+            const serverPage = Number(data.pagination.page) || 1;
+
+            setPagination({
+              page: serverPage,
+              limit: Number(data.pagination.limit) || PRODUCTS_PER_PAGE,
+              total: Number(data.pagination.total) || 0,
+              totalPages: Math.max(
+                1,
+                Number(data.pagination.totalPages) || 1
+              ),
+            });
+
+            // اگر بعد از حذف یا تغییر وضعیت، صفحه فعلی دیگر معتبر نباشد
+            // به آخرین صفحه معتبر برمی‌گردیم.
+            if (serverPage !== page) {
+              setPage(serverPage);
+            }
+          } else {
+            setPagination({
+              page: 1,
+              limit: PRODUCTS_PER_PAGE,
+              total: Array.isArray(data.products)
+                ? data.products.length
+                : 0,
+              totalPages: 1,
+            });
+          }
+
           setListError("");
         }
       } catch (error) {
@@ -495,6 +558,12 @@ export default function AdminProductsPage() {
         );
 
         setProducts([]);
+        setPagination({
+          page: 1,
+          limit: PRODUCTS_PER_PAGE,
+          total: 0,
+          totalPages: 1,
+        });
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -505,7 +574,21 @@ export default function AdminProductsPage() {
     fetchProducts();
 
     return () => controller.abort();
-  }, [view]);
+  }, [view, page, reloadKey, debouncedSearch]);
+
+  // پس از نمایش فرم ویرایش، فرم را در صفحه قابل مشاهده می‌کنیم.
+  useEffect(() => {
+    if (!showForm || !editingProduct) return;
+
+    const frameId = window.requestAnimationFrame(() => {
+      productFormRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frameId);
+  }, [showForm, editingProduct]);
 
   // دریافت دسته‌بندی‌ها و تأمین‌کنندگان
   useEffect(() => {
@@ -608,7 +691,22 @@ export default function AdminProductsPage() {
     setEditingProduct(null);
     setLoading(true);
     setListError("");
+    setPage(1);
     setView(nextView);
+  };
+
+  const handlePageChange = (nextPage) => {
+    if (
+      nextPage === page ||
+      nextPage < 1 ||
+      nextPage > pagination.totalPages
+    ) {
+      return;
+    }
+
+    setLoading(true);
+    setListError("");
+    setPage(nextPage);
   };
 
   // بررسی باقی‌ماندن محصول در فهرست فعلی
@@ -662,9 +760,7 @@ export default function AdminProductsPage() {
         return;
       }
 
-      setProducts((prev) =>
-        prev.filter((product) => product.id !== id)
-      );
+      setReloadKey((current) => current + 1);
 
       showToast(
         data.message || "محصول با موفقیت آرشیو شد",
@@ -712,9 +808,7 @@ export default function AdminProductsPage() {
         return;
       }
 
-      setProducts((prev) =>
-        prev.filter((product) => product.id !== id)
-      );
+      setReloadKey((current) => current + 1);
 
       showToast("محصول با موفقیت بازگردانی شد", {
         type: "success",
@@ -810,6 +904,8 @@ export default function AdminProductsPage() {
           )
           .filter(keepProductInCurrentView)
       );
+
+      setReloadKey((current) => current + 1);
 
       showToast(
         data.message || "وضعیت بررسی محصول تغییر کرد",
@@ -1266,26 +1362,12 @@ export default function AdminProductsPage() {
         return;
       }
 
-      if (editingProduct) {
-        setProducts((prev) =>
-          prev.map((product) =>
-            product.id === data.product.id
-              ? {
-                  ...product,
-                  ...data.product,
-                }
-              : product
-          )
-        );
-      } else if (
-        view === "all" ||
-        view === "approved"
-      ) {
-        setProducts((prev) => [
-          data.product,
-          ...prev,
-        ]);
+      if (!editingProduct) {
+        setPage(1);
       }
+
+      // فهرست و شمارنده‌ها بعد از ذخیره از سرور همگام می‌شوند.
+      setReloadKey((current) => current + 1);
 
       setEditingProduct(null);
 
@@ -1546,7 +1628,7 @@ export default function AdminProductsPage() {
             </h1>
 
             <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-              {products.length.toLocaleString("fa-IR")} محصول در این فهرست
+              {pagination.total.toLocaleString("fa-IR")} محصول در این فهرست
             </p>
           </div>
 
@@ -1596,11 +1678,25 @@ export default function AdminProductsPage() {
         </div>
       </section>
 
+      <div className="w-full max-w-xl">
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          isLoading={loading}
+          placeholder="جست‌وجوی نام کالا..."
+          ariaLabel="جست‌وجو در محصولات پنل ادمین"
+        />
+        <p className="mt-1.5 text-xs text-[var(--color-text-muted)]">
+          جست‌وجو در نام محصولات؛ نتایج با فیلتر انتخاب‌شده ترکیب می‌شوند.
+        </p>
+      </div>
+
       {/* فرم ایجاد و ویرایش */}
       {isAdmin && showForm && (
         <form
+          ref={productFormRef}
           onSubmit={handleSubmit}
-          className="card flex min-w-0 flex-col gap-5 overflow-hidden p-3 sm:p-5 lg:p-6"
+          className="card scroll-mt-24 flex min-w-0 flex-col gap-5 overflow-hidden p-3 sm:p-5 lg:p-6"
         >
           <h2 className="text-base font-bold sm:text-lg">
             {editingProduct
@@ -2278,7 +2374,7 @@ export default function AdminProductsPage() {
         </div>
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-2">
-          {products.map((product) => {
+          {products.map((product, productIndex) => {
             const stockValue = getSafeInteger(product.stock);
             const reservedStock = getSafeInteger(
               product.reservedStock
@@ -2367,7 +2463,7 @@ export default function AdminProductsPage() {
                 </div>
 
                 {/* تصاویر */}
-                <ProductImageGallery product={product} />
+                <ProductImageGallery product={product} eager={productIndex === 0} />
 
                 {/* وضعیت موجودی */}
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -2527,6 +2623,14 @@ export default function AdminProductsPage() {
             );
           })}
         </div>
+      )}
+
+      {!loading && !listError && pagination.totalPages > 1 && (
+        <Pagination
+          currentPage={pagination.page}
+          totalPages={pagination.totalPages}
+          onPageChange={handlePageChange}
+        />
       )}
     </div>
   );

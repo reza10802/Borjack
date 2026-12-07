@@ -1,10 +1,13 @@
-
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+
 import { useAuth } from "@/context/AuthContext";
+import { useCart } from "@/context/CartContext";
 
 import {
   BookmarkIcon as BookmarkOutline,
@@ -14,13 +17,15 @@ import {
   BookmarkIcon as BookmarkSolid,
 } from "@heroicons/react/24/solid";
 
-import Image from "next/image";
-import { toPersianPrice, safeImageSrc } from "@/lib/utils";
-import { useCart } from "@/context/CartContext";
+import {
+  toPersianPrice,
+  safeImageSrc,
+} from "@/lib/utils";
 
 export default function ProductCard({
   product,
   variant = "default",
+  eager = false,
 }) {
   const isSearchVariant = variant === "search";
 
@@ -38,6 +43,9 @@ export default function ProductCard({
     reviewCount,
     isWishlisted = false,
   } = product;
+
+  const productTitle = title || "محصول";
+  const productHref = `/products/${slug}`;
 
   const image = safeImageSrc(rawImage);
 
@@ -58,16 +66,14 @@ export default function ProductCard({
     Number(discount) > 0 &&
     Number(originalPrice) > Number(price);
 
-  const toggleWishlist = async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-
+  const toggleWishlist = async () => {
     if (!user) {
       router.push("/login");
       return;
     }
 
     if (loading) return;
+
     setLoading(true);
 
     try {
@@ -103,10 +109,7 @@ export default function ProductCard({
     }
   };
 
-  const handleAddToCart = async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-
+  const handleAddToCart = async () => {
     if (!isAvailable) return;
 
     try {
@@ -116,51 +119,57 @@ export default function ProductCard({
     }
   };
 
+  const imageSizes =
+    "(max-width: 639px) 46vw, (max-width: 767px) 46vw, (max-width: 1023px) 30vw, (max-width: 1279px) 23vw, 20vw";
+
   return (
-    <Link
-      href={`/products/${slug}`}
+    <article
       className={`card group flex h-full min-w-0 flex-col overflow-hidden ${
         isSearchVariant ? "" : "min-h-[410px]"
       }`}
     >
-      {/* Responsive product image */}
-      <div
-        className={`relative aspect-square w-full shrink-0 overflow-hidden sm:aspect-[4/3] ${
-          isSearchVariant
-            ? "bg-[var(--color-surface-2)]"
-            : "bg-zinc-100 dark:bg-zinc-800"
-        }`}
+      {/* Product image */}
+      <Link
+        href={productHref}
+        aria-label={`مشاهده محصول ${productTitle}`}
+        className="block"
       >
-        {image ? (
-          <Image
-            src={image}
-            alt={`${title} | فروشگاه برجک`}
-            fill
-            sizes={
-              isSearchVariant
-                ? "(max-width: 639px) 46vw, (max-width: 767px) 46vw, (max-width: 1023px) 30vw, (max-width: 1279px) 23vw, 20vw"
-                : "(max-width: 639px) 46vw, (max-width: 767px) 46vw, (max-width: 1023px) 30vw, (max-width: 1279px) 23vw, 20vw"
-            }
-            className="object-contain p-2 transition-transform duration-300 group-hover:scale-[1.03] sm:p-3"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-sm text-[var(--color-text-muted)]">
-            بدون تصویر
-          </div>
-        )}
+        <div
+          className={`relative aspect-square w-full shrink-0 overflow-hidden sm:aspect-[4/3] ${
+            isSearchVariant
+              ? "bg-[var(--color-surface-2)]"
+              : "bg-zinc-100 dark:bg-zinc-800"
+          }`}
+        >
+          {image ? (
+            <Image
+              src={image}
+              alt={productTitle}
+              fill
+              sizes={imageSizes}
+              loading={eager ? "eager" : "lazy"}
+              fetchPriority={eager ? "high" : "auto"}
+              className="object-contain p-2 transition-transform duration-300 group-hover:scale-[1.03] sm:p-3"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-sm text-[var(--color-text-muted)]">
+              بدون تصویر
+            </div>
+          )}
 
-        {hasDiscount && (
-          <span
-            className={`absolute right-2 top-2 rounded-full bg-[var(--color-accent)] font-medium text-white sm:right-3 sm:top-3 ${
-              isSearchVariant
-                ? "px-2 py-1 text-[10px] sm:text-xs"
-                : "px-2 py-1 text-xs"
-            }`}
-          >
-            {toPersianPrice(discount)}٪
-          </span>
-        )}
-      </div>
+          {hasDiscount && (
+            <span
+              className={`absolute right-2 top-2 rounded-full bg-[var(--color-accent)] font-medium text-white sm:right-3 sm:top-3 ${
+                isSearchVariant
+                  ? "px-2 py-1 text-[10px] sm:text-xs"
+                  : "px-2 py-1 text-xs"
+              }`}
+            >
+              {toPersianPrice(discount)}٪
+            </span>
+          )}
+        </div>
+      </Link>
 
       {/* Product information */}
       <div
@@ -185,6 +194,7 @@ export default function ProductCard({
                 ? "حذف از علاقه‌مندی‌ها"
                 : "افزودن به علاقه‌مندی‌ها"
             }
+            aria-pressed={liked}
             className={`mt-0.5 shrink-0 transition ${
               liked
                 ? "text-[var(--color-accent)]"
@@ -220,7 +230,12 @@ export default function ProductCard({
                   : "line-clamp-2 min-h-[44px] text-[15px]"
               }`}
             >
-              {title}
+              <Link
+                href={productHref}
+                className="transition-colors hover:text-[var(--color-accent)]"
+              >
+                {productTitle}
+              </Link>
             </h3>
           </div>
         </div>
@@ -315,9 +330,10 @@ export default function ProductCard({
         </div>
 
         <button
+          type="button"
           onClick={handleAddToCart}
           disabled={!isAvailable}
-          type="button"
+          aria-label={`افزودن ${productTitle} به سبد خرید`}
           className={`mt-3 w-full ${
             isAvailable
               ? "btn-primary h-10 rounded-xl text-xs sm:h-11 sm:text-sm"
@@ -327,6 +343,6 @@ export default function ProductCard({
           {isAvailable ? "افزودن به سبد" : "ناموجود"}
         </button>
       </div>
-    </Link>
+    </article>
   );
 }

@@ -1657,16 +1657,7 @@ export default function CheckoutPage() {
 
         {/* کنترل مراحل */}
         <div className="flex flex-col-reverse sm:flex-row gap-3 border-t border-[var(--color-border)] pt-5">
-          {step > 1 && (
-            <button
-              type="button"
-              onClick={goBack}
-              disabled={quoteLoading || paymentLoading}
-              className="btn-outline flex-1 disabled:opacity-50"
-            >
-              مرحله قبل
-            </button>
-          )}
+
 
           {step < 4 && (
             <button
@@ -1699,6 +1690,19 @@ export default function CheckoutPage() {
                 : "تأیید سفارش و پرداخت"}
             </button>
           )}
+
+          {step > 1 && (
+            <button
+              type="button"
+              onClick={goBack}
+              disabled={quoteLoading || paymentLoading}
+              className="btn-outline flex-1 disabled:opacity-50"
+            >
+              مرحله قبل
+            </button>
+          )}
+
+
         </div>
       </div>
     </div>

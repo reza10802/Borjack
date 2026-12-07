@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import ThemeToggle from "@/components/ThemeToggle";
+import Image from "next/image";
 
 // ─────────────────────────────────────────────
 // Redirect
@@ -150,10 +151,12 @@ function RegisterContent() {
       <div className="card w-full max-w-md p-6 sm:p-8">
         {/* Logo */}
         <div className="mb-6 flex justify-center">
-          <img
+          <Image
             src="/images/logo.png"
-            className="h-16 w-16 rounded-2xl object-cover"
+            width={64}
+            height={64}
             alt="لوگو برجک"
+            className="h-16 w-16 rounded-2xl object-cover"
           />
         </div>
 

@@ -24,11 +24,25 @@ export const metadata = {
   openGraph: {
     type: "website",
     title: "درباره ما | برجک",
-    description:
-      "آشنایی با فروشگاه اینترنتی برجک (Borjak)، شیوه فعالیت، همکاری با تأمین‌کنندگان و فرایند ثبت و پیگیری سفارش‌ها.",
+    description: "آشنایی با فروشگاه اینترنتی برجک (Borjak)، شیوه فعالیت و همکاری با تأمین‌کنندگان.",
     url: "/about",
     siteName: "برجک",
     locale: "fa_IR",
+    images: [
+      {
+        url: "/images/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "درباره فروشگاه اینترنتی برجک",
+      },
+    ],
+  },
+
+  twitter: {
+    card: "summary_large_image",
+    title: "درباره ما | برجک",
+    description: "آشنایی با فروشگاه اینترنتی برجک و شیوه فعالیت آن.",
+    images: ["/images/og-image.png"],
   },
 };
 

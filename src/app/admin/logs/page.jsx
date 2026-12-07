@@ -1,6 +1,12 @@
+
 "use client";
 
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+} from "react";
 
 const ACTION_LABELS = {
   CREATE_PRODUCT: "ایجاد کالا",
@@ -29,12 +35,18 @@ const ACTION_COLORS = {
 export default function AdminLogsPage() {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [filter, setFilter] = useState("");
 
-  const load = async (p = 1, action = "") => {
-    setLoading(true);
+  const controllerRef = useRef(null);
+
+  const load = useCallback(async (p = 1, action = "") => {
+    controllerRef.current?.abort();
+
+    const controller = new AbortController();
+    controllerRef.current = controller;
 
     try {
       const params = new URLSearchParams({
@@ -42,8 +54,17 @@ export default function AdminLogsPage() {
         ...(action ? { action } : {}),
       });
 
-      const res = await fetch(`/api/admin/logs?${params.toString()}`);
+      const res = await fetch(
+        `/api/admin/logs?${params.toString()}`,
+        {
+          signal: controller.signal,
+          cache: "no-store",
+        }
+      );
+
       const data = await res.json();
+
+      if (controller.signal.aborted) return;
 
       if (!res.ok) {
         setLogs([]);
@@ -51,20 +72,46 @@ export default function AdminLogsPage() {
         return;
       }
 
-      setLogs(Array.isArray(data.logs) ? data.logs : []);
-      setTotalPages(data.totalPages || 1);
+      setLogs(
+        Array.isArray(data.logs) ? data.logs : []
+      );
+
+      const pages = Number(data.totalPages);
+
+      setTotalPages(
+        Number.isSafeInteger(pages) && pages > 0
+          ? pages
+          : 1
+      );
     } catch (error) {
+      if (
+        error.name === "AbortError" ||
+        controller.signal.aborted
+      ) {
+        return;
+      }
+
       console.error("LOAD LOGS ERROR:", error);
+
       setLogs([]);
       setTotalPages(1);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
-    load(page, filter);
-  }, [page, filter]);
+    const timer = window.setTimeout(() => {
+      void load(page, filter);
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timer);
+      controllerRef.current?.abort();
+    };
+  }, [page, filter, load]);
 
   return (
     <div className="min-w-0">
@@ -85,6 +132,7 @@ export default function AdminLogsPage() {
           <select
             value={filter}
             onChange={(e) => {
+              setLoading(true);
               setFilter(e.target.value);
               setPage(1);
             }}
@@ -92,11 +140,13 @@ export default function AdminLogsPage() {
           >
             <option value="">همه عملیات</option>
 
-            {Object.entries(ACTION_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
+            {Object.entries(ACTION_LABELS).map(
+              ([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              )
+            )}
           </select>
         </div>
       </div>
@@ -152,19 +202,16 @@ export default function AdminLogsPage() {
                     key={log.id}
                     className="border-b border-[var(--color-border)] last:border-b-0 transition-colors hover:bg-[var(--color-surface-2)]"
                   >
-                    {/* Action */}
                     <td className="px-5 py-4 align-middle">
                       <span
-                        className={`inline-flex min-w-[90px] justify-center whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium ${
-                          ACTION_COLORS[log.action] ??
+                        className={`inline-flex min-w-[90px] justify-center whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium ${ACTION_COLORS[log.action] ??
                           "bg-[var(--color-surface-2)] text-[var(--color-text-muted)]"
-                        }`}
+                          }`}
                       >
                         {ACTION_LABELS[log.action] || log.action}
                       </span>
                     </td>
 
-                    {/* Description */}
                     <td className="px-5 py-4 align-middle">
                       <div
                         className="max-w-[300px] truncate text-[var(--color-text)]"
@@ -174,14 +221,12 @@ export default function AdminLogsPage() {
                       </div>
                     </td>
 
-                    {/* User */}
                     <td className="px-5 py-4 align-middle">
                       <div className="max-w-[140px] truncate text-[var(--color-text)]">
                         {log.user?.name || "—"}
                       </div>
                     </td>
 
-                    {/* IP */}
                     <td className="px-4 py-4 align-middle">
                       <span
                         dir="ltr"
@@ -191,7 +236,6 @@ export default function AdminLogsPage() {
                       </span>
                     </td>
 
-                    {/* Date */}
                     <td className="px-4 py-4 align-middle">
                       <span className="block whitespace-nowrap text-xs text-[var(--color-text-muted)]">
                         {new Date(log.createdAt).toLocaleString("fa-IR")}
@@ -210,7 +254,10 @@ export default function AdminLogsPage() {
         <div className="mt-6 flex items-center justify-center gap-3">
           <button
             type="button"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            onClick={() => {
+              setLoading(true);
+              setPage((p) => Math.max(1, p - 1));
+            }}
             disabled={page === 1 || loading}
             className="h-9 rounded-lg border border-[var(--color-border)] px-4 text-sm text-[var(--color-text)] transition hover:bg-[var(--color-surface-2)] disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -223,9 +270,10 @@ export default function AdminLogsPage() {
 
           <button
             type="button"
-            onClick={() =>
-              setPage((p) => Math.min(totalPages, p + 1))
-            }
+            onClick={() => {
+              setLoading(true);
+              setPage((p) => Math.min(totalPages, p + 1));
+            }}
             disabled={page === totalPages || loading}
             className="h-9 rounded-lg border border-[var(--color-border)] px-4 text-sm text-[var(--color-text)] transition hover:bg-[var(--color-surface-2)] disabled:cursor-not-allowed disabled:opacity-40"
           >

@@ -1,19 +1,17 @@
+
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import Modal from "@/components/ui/Modal";
 
-export default function PromptDialog({
-  open,
-  title,
-  description,
-  defaultValue = "",
-  placeholder = "متن موردنظر را وارد کنید",
-  confirmText = "ثبت",
-  cancelText = "انصراف",
-  required = false,
-  multiline = false,
-  inputType = "text",
+function PromptDialogContent({
+  defaultValue,
+  placeholder,
+  confirmText,
+  cancelText,
+  required,
+  multiline,
+  inputType,
   onConfirm,
   onCancel,
 }) {
@@ -21,13 +19,6 @@ export default function PromptDialog({
   const [error, setError] = useState("");
 
   const formId = useId();
-
-  useEffect(() => {
-    if (open) {
-      setValue(String(defaultValue));
-      setError("");
-    }
-  }, [open, defaultValue]);
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -54,19 +45,7 @@ export default function PromptDialog({
   `;
 
   return (
-    <Modal
-      open={open}
-      onClose={onCancel}
-      title={title || "ورود اطلاعات"}
-      size="sm"
-      closeOnOverlay={false}
-    >
-      {description && (
-        <p className="mb-4 text-sm leading-7 text-[var(--color-text-muted)]">
-          {description}
-        </p>
-      )}
-
+    <>
       <form id={formId} onSubmit={handleSubmit}>
         {multiline ? (
           <textarea
@@ -128,6 +107,46 @@ export default function PromptDialog({
           {confirmText}
         </button>
       </div>
+    </>
+  );
+}
+
+export default function PromptDialog({
+  open,
+  title,
+  description,
+  defaultValue = "",
+  placeholder = "متن موردنظر را وارد کنید",
+  confirmText = "ثبت",
+  cancelText = "انصراف",
+  required = false,
+  multiline = false,
+  inputType = "text",
+  onConfirm,
+  onCancel,
+}) {
+  return (
+    <Modal
+      open={open}
+      onClose={onCancel}
+      title={title || "ورود اطلاعات"}
+      size="sm"
+      closeOnOverlay={false}
+    >
+      {open && (
+        <PromptDialogContent
+          key={String(defaultValue)}
+          defaultValue={defaultValue}
+          placeholder={placeholder}
+          confirmText={confirmText}
+          cancelText={cancelText}
+          required={required}
+          multiline={multiline}
+          inputType={inputType}
+          onConfirm={onConfirm}
+          onCancel={onCancel}
+        />
+      )}
     </Modal>
   );
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import SafeImage from "@/components/SafeImage";
 import { toPersianPrice } from "@/lib/utils";
 
-export default function SpecialOfferMobileCard({ product }) {
+export default function SpecialOfferMobileCard({ product, eager = false }) {
     const hasDiscount =
         Number(product.discount) > 0 &&
         Number(product.originalPrice) > Number(product.price);
@@ -35,6 +35,7 @@ export default function SpecialOfferMobileCard({ product }) {
                         alt={product.title}
                         fill
                         sizes="(max-width: 768px) 85vw, 320px"
+                        loading={eager ? "eager" : "lazy"}
                         className="object-cover object-center transition-transform duration-300 group-hover:scale-105"
                     />
                 )}

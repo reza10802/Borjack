@@ -143,10 +143,11 @@ export default async function BrandPage({ params }) {
                     </div>
                 ) : (
                     <div className="grid gap-7 grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-                        {products.map((product) => (
+                        {products.map((product, index) => (
                             <ProductCard
                                 key={product.id}
                                 product={product}
+                                eager={index === 0}
                             />
                         ))}
                     </div>

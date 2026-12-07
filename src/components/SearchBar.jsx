@@ -137,7 +137,7 @@ export default function SearchBar({ className = "" }) {
                 placeholder="دنبال چه محصولی می‌گردی؟"
                 aria-label="جست‌وجوی محصولات فروشگاه برجک"
                 autoComplete="off"
-                dir="auto"
+                dir="rtl"
                 className="h-11 w-full rounded-2xl border border-zinc-200 bg-white pr-12 pl-4 text-sm text-zinc-700 outline-none transition placeholder:text-zinc-400 focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary)]/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
             />
 

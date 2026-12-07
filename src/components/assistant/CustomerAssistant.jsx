@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
 const INITIAL_MESSAGE = {
@@ -453,15 +454,18 @@ export default function CustomerAssistant() {
                               : undefined
                           }
                           className={`group flex items-center gap-3 rounded-2xl border border-border bg-surface p-2.5 shadow-sm transition ${product.slug
-                              ? "hover:border-accent hover:shadow-md"
-                              : "pointer-events-none"
+                            ? "hover:border-accent hover:shadow-md"
+                            : "pointer-events-none"
                             }`}
                         >
                           {product.image ? (
-                            <img
+                            <Image
                               src={product.image}
-                              alt={product.title}
-                              loading="lazy"
+                              alt={product.title || "تصویر محصول"}
+                              width={64}
+                              height={64}
+                              sizes="64px"
+                              unoptimized
                               className="h-16 w-16 shrink-0 rounded-xl bg-white object-contain p-1"
                             />
                           ) : (

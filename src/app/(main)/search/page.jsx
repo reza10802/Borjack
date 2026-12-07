@@ -1,7 +1,9 @@
+
 "use client";
 
 import { useState, useMemo, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+
 import ProductCard from "@/components/ProductCard";
 import BackButton from "@/components/BackButton";
 import Select from "@/components/ui/Select";
@@ -30,123 +32,160 @@ const initialPagination = {
     limit: 20,
 };
 
-function SearchContent() {
-    const searchParams = useSearchParams();
+function SearchContentState({
+    initialQuery,
+    initialCategory,
+    initialBrand,
+    initialTag,
+}) {
+    // Search and filters
+    const [query, setQuery] = useState(initialQuery);
 
-    const [query, setQuery] = useState(searchParams.get("q") || "");
     const [selectedCategory, setSelectedCategory] = useState(
-        searchParams.get("category") || "همه"
-    );
-    const [selectedBrand, setSelectedBrand] = useState(
-        searchParams.get("brand") || "همه"
-    );
-    const [selectedTag, setSelectedTag] = useState(
-        searchParams.get("tag") || "همه"
+        initialCategory || "همه"
     );
 
+    const [selectedBrand, setSelectedBrand] = useState(
+        initialBrand || "همه"
+    );
+
+    const [selectedTag, setSelectedTag] = useState(
+        initialTag || "همه"
+    );
+
+    // Filter options
     const [tags, setTags] = useState([]);
     const [categories, setCategories] = useState([]);
     const [brands, setBrands] = useState([]);
+
+    // Additional filters
     const [sort, setSort] = useState("default");
     const [priceFilter, setPriceFilter] = useState("all");
     const [onlyDiscount, setOnlyDiscount] = useState(false);
     const [onlyInStock, setOnlyInStock] = useState(false);
     const [showFilters, setShowFilters] = useState(false);
-    const [products, setProducts] = useState([]);
-    const [loading, setLoading] = useState(true);
+
+    // Pagination
     const [page, setPage] = useState(1);
-    const [pagination, setPagination] = useState(initialPagination);
 
-    const fromCategory = searchParams.get("category");
+    // Product request result
+    const [result, setResult] = useState({
+        requestKey: null,
+        products: [],
+        pagination: initialPagination,
+    });
 
-    // Load filter options.
+    const fromCategory = Boolean(initialCategory);
+
+    // Load filter options
     useEffect(() => {
         let active = true;
 
-        Promise.all([
-            fetch("/api/categories").then((response) =>
-                response.ok ? response.json() : []
-            ),
-            fetch("/api/brands").then((response) =>
-                response.ok ? response.json() : { brands: [] }
-            ),
-            fetch("/api/tags").then((response) =>
-                response.ok ? response.json() : { tags: [] }
-            ),
-        ])
-            .then(([categoryData, brandData, tagData]) => {
+        async function loadFilters() {
+            try {
+                const [categoryResponse, brandResponse, tagResponse] =
+                    await Promise.all([
+                        fetch("/api/categories"),
+                        fetch("/api/brands"),
+                        fetch("/api/tags"),
+                    ]);
+
+                const [categoryData, brandData, tagData] =
+                    await Promise.all([
+                        categoryResponse.ok
+                            ? categoryResponse.json()
+                            : Promise.resolve([]),
+
+                        brandResponse.ok
+                            ? brandResponse.json()
+                            : Promise.resolve({ brands: [] }),
+
+                        tagResponse.ok
+                            ? tagResponse.json()
+                            : Promise.resolve({ tags: [] }),
+                    ]);
+
                 if (!active) return;
+
                 setCategories([
                     "همه",
                     ...(Array.isArray(categoryData)
                         ? categoryData.map((item) => item.title)
                         : []),
                 ]);
+
                 setBrands([
                     "همه",
-                    ...((brandData?.brands || []).map((item) => item.title)),
+                    ...(Array.isArray(brandData?.brands)
+                        ? brandData.brands.map((item) => item.title)
+                        : []),
                 ]);
+
                 setTags([
                     "همه",
-                    ...((tagData?.tags || []).map((item) => item.title)),
+                    ...(Array.isArray(tagData?.tags)
+                        ? tagData.tags.map((item) => item.title)
+                        : []),
                 ]);
-            })
-            .catch((error) => {
-                console.error("Could not load search filters:", error);
+            } catch (error) {
                 if (!active) return;
+
+                console.error(
+                    "Could not load search filters:",
+                    error
+                );
+
                 setCategories(["همه"]);
                 setBrands(["همه"]);
                 setTags(["همه"]);
-            });
+            }
+        }
+
+        loadFilters();
 
         return () => {
             active = false;
         };
     }, []);
 
-    // Return to the first page whenever a filter changes.
-    useEffect(() => {
-        setPage(1);
-    }, [
-        query,
-        selectedCategory,
-        selectedBrand,
-        selectedTag,
-        sort,
-        priceFilter,
-        onlyDiscount,
-        onlyInStock,
-    ]);
-
-    // Keep the controls in sync when the URL search parameters change.
-    useEffect(() => {
-        setQuery(searchParams.get("q") || "");
-        setSelectedCategory(searchParams.get("category") || "همه");
-        setSelectedBrand(searchParams.get("brand") || "همه");
-        setSelectedTag(searchParams.get("tag") || "همه");
-    }, [searchParams]);
-
+    // Build API query
     const apiQuery = useMemo(() => {
         const params = new URLSearchParams();
 
-        if (query.trim()) params.set("search", query.trim());
+        if (query.trim()) {
+            params.set("search", query.trim());
+        }
+
         if (selectedCategory !== "همه") {
             params.set("category", selectedCategory);
         }
+
         if (selectedBrand !== "همه") {
             params.set("brand", selectedBrand);
         }
-        if (selectedTag !== "همه") params.set("tag", selectedTag);
-        if (sort !== "default") params.set("sort", sort);
+
+        if (selectedTag !== "همه") {
+            params.set("tag", selectedTag);
+        }
+
+        if (sort !== "default") {
+            params.set("sort", sort);
+        }
 
         if (priceFilter !== "all") {
             const [min, max] = priceFilter.split("-");
+
             params.set("minPrice", min);
             params.set("maxPrice", max);
         }
 
-        if (onlyDiscount) params.set("discount", "true");
-        if (onlyInStock) params.set("inStock", "true");
+        if (onlyDiscount) {
+            params.set("discount", "true");
+        }
+
+        if (onlyInStock) {
+            params.set("inStock", "true");
+        }
 
         params.set("page", String(page));
         params.set("limit", "20");
@@ -164,34 +203,66 @@ function SearchContent() {
         page,
     ]);
 
-    // Fetch matching products.
+    // Derive loading and results from the current request
+    const isCurrentResult = result.requestKey === apiQuery;
+
+    const products = isCurrentResult
+        ? result.products
+        : [];
+
+    const pagination = isCurrentResult
+        ? result.pagination
+        : {
+            ...initialPagination,
+            currentPage: page,
+        };
+
+    const loading = !isCurrentResult;
+
+    // Fetch matching products
     useEffect(() => {
         let active = true;
-        setLoading(true);
 
         const delay = query.trim() ? 350 : 0;
+
         const timer = setTimeout(async () => {
             try {
                 const response = await fetch(
-                    `/api/products${apiQuery ? `?${apiQuery}` : ""}`
+                    `/api/products?${apiQuery}`
                 );
 
                 if (!response.ok) {
-                    throw new Error(`Product request failed: ${response.status}`);
+                    throw new Error(
+                        `Product request failed: ${response.status}`
+                    );
                 }
 
                 const data = await response.json();
+
                 if (!active) return;
 
-                setProducts(Array.isArray(data.products) ? data.products : []);
-                setPagination(data.pagination || initialPagination);
+                setResult({
+                    requestKey: apiQuery,
+
+                    products: Array.isArray(data.products)
+                        ? data.products
+                        : [],
+
+                    pagination: data.pagination || initialPagination,
+                });
             } catch (error) {
                 if (!active) return;
-                console.error("Could not load products:", error);
-                setProducts([]);
-                setPagination(initialPagination);
-            } finally {
-                if (active) setLoading(false);
+
+                console.error(
+                    "Could not load products:",
+                    error
+                );
+
+                setResult({
+                    requestKey: apiQuery,
+                    products: [],
+                    pagination: initialPagination,
+                });
             }
         }, delay);
 
@@ -201,6 +272,7 @@ function SearchContent() {
         };
     }, [apiQuery, query]);
 
+    // Reset filters
     const resetFilters = () => {
         setSelectedCategory("همه");
         setSelectedBrand("همه");
@@ -209,20 +281,27 @@ function SearchContent() {
         setOnlyDiscount(false);
         setOnlyInStock(false);
         setSort("default");
+        setPage(1);
     };
 
-    // Render as a helper instead of a nested React component so changing a
-    // filter does not remount the Select controls on every parent render.
+    // Update a filter and return to the first page
+    const updateFilter = (setter) => (value) => {
+        setter(value);
+        setPage(1);
+    };
+
+    // Filter panel
     const renderFilterPanel = (scope) => (
         <div className="flex flex-col gap-5">
             <div>
                 <label className="mb-2 block text-xs font-bold text-[var(--color-text-muted)]">
                     دسته‌بندی
                 </label>
+
                 <Select
                     value={selectedCategory}
                     instanceId={`${scope}-category-select`}
-                    onChange={setSelectedCategory}
+                    onChange={updateFilter(setSelectedCategory)}
                     options={categories.map((category) => ({
                         value: category,
                         label: category,
@@ -234,10 +313,11 @@ function SearchContent() {
                 <label className="mb-2 block text-xs font-bold text-[var(--color-text-muted)]">
                     برند
                 </label>
+
                 <Select
                     value={selectedBrand}
                     instanceId={`${scope}-brand-select`}
-                    onChange={setSelectedBrand}
+                    onChange={updateFilter(setSelectedBrand)}
                     options={brands.map((brand) => ({
                         value: brand,
                         label: brand,
@@ -249,10 +329,11 @@ function SearchContent() {
                 <label className="mb-2 block text-xs font-bold text-[var(--color-text-muted)]">
                     تگ
                 </label>
+
                 <Select
                     value={selectedTag}
                     instanceId={`${scope}-tag-select`}
-                    onChange={setSelectedTag}
+                    onChange={updateFilter(setSelectedTag)}
                     options={tags.map((tag) => ({
                         value: tag,
                         label: tag,
@@ -264,10 +345,11 @@ function SearchContent() {
                 <label className="mb-2 block text-xs font-bold text-[var(--color-text-muted)]">
                     محدوده قیمت
                 </label>
+
                 <Select
                     value={priceFilter}
                     instanceId={`${scope}-price-select`}
-                    onChange={setPriceFilter}
+                    onChange={updateFilter(setPriceFilter)}
                     options={priceOptions}
                 />
             </div>
@@ -275,7 +357,10 @@ function SearchContent() {
             <div className="flex flex-col gap-3">
                 <button
                     type="button"
-                    onClick={() => setOnlyDiscount((current) => !current)}
+                    onClick={() => {
+                        setOnlyDiscount((current) => !current);
+                        setPage(1);
+                    }}
                     aria-pressed={onlyDiscount}
                     className="flex items-center gap-2.5 text-right text-sm text-[var(--color-text)]"
                 >
@@ -303,12 +388,16 @@ function SearchContent() {
                             </svg>
                         )}
                     </span>
+
                     فقط تخفیف‌دار
                 </button>
 
                 <button
                     type="button"
-                    onClick={() => setOnlyInStock((current) => !current)}
+                    onClick={() => {
+                        setOnlyInStock((current) => !current);
+                        setPage(1);
+                    }}
                     aria-pressed={onlyInStock}
                     className="flex items-center gap-2.5 text-right text-sm text-[var(--color-text)]"
                 >
@@ -336,6 +425,7 @@ function SearchContent() {
                             </svg>
                         )}
                     </span>
+
                     فقط موجود
                 </button>
             </div>
@@ -354,9 +444,13 @@ function SearchContent() {
         selectedCategory !== "همه" ? selectedCategory : null,
         selectedBrand !== "همه" ? selectedBrand : null,
         selectedTag !== "همه" ? selectedTag : null,
+
         priceFilter !== "all"
-            ? priceOptions.find((option) => option.value === priceFilter)?.label
+            ? priceOptions.find(
+                (option) => option.value === priceFilter
+            )?.label
             : null,
+
         onlyDiscount ? "تخفیف‌دار" : null,
         onlyInStock ? "موجود" : null,
     ].filter(Boolean);
@@ -366,7 +460,10 @@ function SearchContent() {
             {fromCategory && <BackButton />}
 
             <div className="mb-6 sm:mb-8">
-                <h1 className="section-title">جستجوی محصولات</h1>
+                <h1 className="section-title">
+                    جستجوی محصولات
+                </h1>
+
                 <p className="muted mt-2 text-sm">
                     محصول مورد نظر خود را پیدا کنید
                 </p>
@@ -374,17 +471,25 @@ function SearchContent() {
 
             {/* Search field */}
             <div className="relative mb-6">
-                <label htmlFor="product-search" className="sr-only">
+                <label
+                    htmlFor="product-search"
+                    className="sr-only"
+                >
                     جستجو در محصولات
                 </label>
+
                 <input
                     id="product-search"
                     type="search"
                     value={query}
-                    onChange={(event) => setQuery(event.target.value)}
+                    onChange={(event) => {
+                        setQuery(event.target.value);
+                        setPage(1);
+                    }}
                     placeholder="جستجو در محصولات..."
                     className="search-input-custom-clear w-full rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] py-3.5 pr-12 pl-10 text-[var(--color-text)] outline-none transition placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-accent)] sm:py-4"
                 />
+
                 <svg
                     className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--color-text-muted)]"
                     fill="none"
@@ -399,10 +504,14 @@ function SearchContent() {
                         d="M21 21l-4.35-4.35M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0z"
                     />
                 </svg>
+
                 {query && (
                     <button
                         type="button"
-                        onClick={() => setQuery("")}
+                        onClick={() => {
+                            setQuery("");
+                            setPage(1);
+                        }}
                         aria-label="پاک کردن عبارت جستجو"
                         className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] transition hover:text-[var(--color-text)]"
                     >
@@ -420,17 +529,21 @@ function SearchContent() {
                 </aside>
 
                 <div className="min-w-0 flex-1">
-                    {/* Results count and controls: stacked on mobile */}
+                    {/* Results count and controls */}
                     <div className="mb-5 space-y-3">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <span className="muted shrink-0 text-sm">
-                                {loading ? "در حال جستجو..." : `${products.length} محصول`}
+                                {loading
+                                    ? "در حال جستجو..."
+                                    : `${products.length} محصول`}
                             </span>
 
                             <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
                                 <button
                                     type="button"
-                                    onClick={() => setShowFilters((current) => !current)}
+                                    onClick={() =>
+                                        setShowFilters((current) => !current)
+                                    }
                                     aria-expanded={showFilters}
                                     className="flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] transition hover:border-[var(--color-accent)] lg:hidden"
                                 >
@@ -448,14 +561,20 @@ function SearchContent() {
                                             d="M3 4h18M7 8h10M11 12h4"
                                         />
                                     </svg>
-                                    {showFilters ? "بستن فیلتر" : "فیلتر"}
+
+                                    {showFilters
+                                        ? "بستن فیلتر"
+                                        : "فیلتر"}
                                 </button>
 
                                 <div className="min-w-0 w-full sm:w-44">
                                     <Select
                                         value={sort}
                                         instanceId="sort-select"
-                                        onChange={setSort}
+                                        onChange={(value) => {
+                                            setSort(value);
+                                            setPage(1);
+                                        }}
                                         options={sortOptions}
                                     />
                                 </div>
@@ -480,6 +599,7 @@ function SearchContent() {
                                         {filter}
                                     </span>
                                 ))}
+
                                 <button
                                     type="button"
                                     onClick={resetFilters}
@@ -498,12 +618,17 @@ function SearchContent() {
                         </div>
                     ) : products.length === 0 ? (
                         <div className="card px-4 py-16 text-center sm:py-20">
-                            <p className="mb-3 text-4xl" aria-hidden="true">
+                            <p
+                                className="mb-3 text-4xl"
+                                aria-hidden="true"
+                            >
                                 🔍
                             </p>
+
                             <p className="muted text-sm">
                                 محصولی با این مشخصات پیدا نشد
                             </p>
+
                             <button
                                 type="button"
                                 onClick={resetFilters}
@@ -514,8 +639,13 @@ function SearchContent() {
                         </div>
                     ) : (
                         <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:gap-6 xl:grid-cols-4 2xl:grid-cols-5">
-                            {products.map((product) => (
-                                <ProductCard key={product.id} product={product} variant="search" />
+                            {products.map((product, index) => (
+                                <ProductCard
+                                    key={product.id}
+                                    product={product}
+                                    variant="search"
+                                    eager={index === 0}
+                                />
                             ))}
                         </div>
                     )}
@@ -528,6 +658,23 @@ function SearchContent() {
                 </div>
             </div>
         </div>
+    );
+}
+
+// Read URL parameters outside the stateful search component.
+// A changed query string remounts the component with the new initial values.
+function SearchContent() {
+    const searchParams = useSearchParams();
+    const paramsKey = searchParams.toString();
+
+    return (
+        <SearchContentState
+            key={paramsKey}
+            initialQuery={searchParams.get("q") || ""}
+            initialCategory={searchParams.get("category") || ""}
+            initialBrand={searchParams.get("brand") || ""}
+            initialTag={searchParams.get("tag") || ""}
+        />
     );
 }
 

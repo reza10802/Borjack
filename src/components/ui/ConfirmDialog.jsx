@@ -1,25 +1,18 @@
+
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Modal from "@/components/ui/Modal";
 
-export default function ConfirmDialog({
-  open,
-  title,
+function ConfirmDialogContent({
   description,
-  confirmText = "تایید",
-  cancelText = "انصراف",
+  confirmText,
+  cancelText,
   onConfirm,
   onCancel,
-  danger = false,
+  danger,
 }) {
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (!open) {
-      setSubmitting(false);
-    }
-  }, [open]);
 
   const handleConfirm = async () => {
     if (submitting) return;
@@ -47,13 +40,7 @@ export default function ConfirmDialog({
   `;
 
   return (
-    <Modal
-      open={open}
-      onClose={onCancel}
-      title={title || "تأیید عملیات"}
-      size="sm"
-      closeOnOverlay={false}
-    >
+    <>
       {description && (
         <p className="text-sm leading-7 text-[var(--color-text-muted)]">
           {description}
@@ -94,6 +81,38 @@ export default function ConfirmDialog({
           {submitting ? "در حال انجام..." : confirmText}
         </button>
       </div>
+    </>
+  );
+}
+
+export default function ConfirmDialog({
+  open,
+  title,
+  description,
+  confirmText = "تایید",
+  cancelText = "انصراف",
+  onConfirm,
+  onCancel,
+  danger = false,
+}) {
+  return (
+    <Modal
+      open={open}
+      onClose={onCancel}
+      title={title || "تأیید عملیات"}
+      size="sm"
+      closeOnOverlay={false}
+    >
+      {open && (
+        <ConfirmDialogContent
+          description={description}
+          confirmText={confirmText}
+          cancelText={cancelText}
+          onConfirm={onConfirm}
+          onCancel={onCancel}
+          danger={danger}
+        />
+      )}
     </Modal>
   );
 }

@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import {
@@ -9,6 +8,19 @@ import {
   calculateProductPricing,
   PricingError,
 } from "@/lib/pricing";
+
+// تبدیل امن پارامترهای صفحه‌بندی
+function toInt(value, fallback, min, max) {
+  const normalized = String(value ?? "").trim();
+
+  if (!normalized) return fallback;
+
+  const number = Number(normalized);
+
+  return Number.isSafeInteger(number)
+    ? Math.min(max, Math.max(min, number))
+    : fallback;
+}
 
 // ساخت slug از عنوان فارسی یا انگلیسی
 function slugify(value) {
@@ -44,7 +56,7 @@ async function generateUniqueSlug(title) {
 }
 
 // GET /api/admin/products
-// دریافت محصولات فعال یا آرشیوشده همراه با اطلاعات تأمین‌کننده و وضعیت بررسی
+// دریافت صفحه‌ای محصولات فعال یا آرشیوشده همراه با اطلاعات تأمین‌کننده و وضعیت بررسی
 export async function GET(req) {
   const check = await requireAdmin();
   if (check.error) return check.error;
@@ -52,22 +64,16 @@ export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
 
-    const archived =
-      searchParams.get("archived") === "true";
+    const archived = searchParams.get("archived") === "true";
+    const reviewStatus = searchParams.get("reviewStatus");
+    const search = (searchParams.get("search") ?? "").trim().slice(0, 100);
 
-    const reviewStatus =
-      searchParams.get("reviewStatus");
+    const page = toInt(searchParams.get("page"), 1, 1, 100000);
+    const limit = toInt(searchParams.get("limit"), 12, 1, 50);
 
-    const allowedStatuses = [
-      "PENDING",
-      "APPROVED",
-      "REJECTED",
-    ];
+    const allowedStatuses = ["PENDING", "APPROVED", "REJECTED"];
 
-    if (
-      reviewStatus &&
-      !allowedStatuses.includes(reviewStatus)
-    ) {
+    if (reviewStatus && !allowedStatuses.includes(reviewStatus)) {
       return NextResponse.json(
         { error: "وضعیت بررسی محصول معتبر نیست" },
         { status: 400 },
@@ -77,13 +83,28 @@ export async function GET(req) {
     const where = {
       deletedAt: archived ? { not: null } : null,
       ...(reviewStatus ? { reviewStatus } : {}),
+      ...(search
+        ? {
+            title: {
+              contains: search,
+              mode: "insensitive",
+            },
+          }
+        : {}),
     };
+
+    const total = await prisma.product.count({ where });
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const currentPage = Math.min(page, totalPages);
 
     const products = await prisma.product.findMany({
       where,
-      orderBy: {
-        createdAt: "desc",
-      },
+      orderBy: [
+        { createdAt: "desc" },
+        { id: "desc" },
+      ],
+      skip: (currentPage - 1) * limit,
+      take: limit,
       include: {
         category: {
           select: {
@@ -106,6 +127,12 @@ export async function GET(req) {
     return NextResponse.json({
       success: true,
       products,
+      pagination: {
+        page: currentPage,
+        limit,
+        total,
+        totalPages,
+      },
     });
   } catch (error) {
     console.error("GET ADMIN PRODUCTS ERROR:", {

@@ -1,11 +1,7 @@
-
 import { prisma } from "@/lib/db";
+import { BASE_URL } from "@/lib/site-config";
 
 export const dynamic = "force-dynamic";
-
-const BASE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://borjak.site"
-).replace(/\/+$/, "");
 
 const publishedProductWhere = {
   isPublished: true,
@@ -53,32 +49,32 @@ export default async function sitemap() {
   const staticUrls = [
     {
       url: `${BASE_URL}/about`,
-      changeFrequency: "monthly",
-      priority: 0.5,
     },
     {
       url: `${BASE_URL}/contact`,
-      changeFrequency: "monthly",
-      priority: 0.5,
     },
     {
       url: `${BASE_URL}/rules`,
-      changeFrequency: "monthly",
-      priority: 0.4,
     },
   ];
 
   const productUrls = products.map((product) => ({
-    url: `${BASE_URL}/products/${encodeURIComponent(product.slug)}`,
+    url: `${BASE_URL}/products/${encodeURIComponent(
+      product.slug
+    )}`,
     lastModified: product.updatedAt,
   }));
 
   const categoryUrls = categories.map((category) => ({
-    url: `${BASE_URL}/category/${encodeURIComponent(category.slug)}`,
+    url: `${BASE_URL}/category/${encodeURIComponent(
+      category.slug
+    )}`,
   }));
 
   const brandUrls = brands.map((brand) => ({
-    url: `${BASE_URL}/brand/${encodeURIComponent(brand.slug)}`,
+    url: `${BASE_URL}/brand/${encodeURIComponent(
+      brand.slug
+    )}`,
   }));
 
   return [

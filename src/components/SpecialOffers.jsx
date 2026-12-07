@@ -135,15 +135,15 @@ export default function SpecialOffers() {
                         },
                     }}
                 >
-                    {products.map((product) => (
+                    {products.map((product, index) => (
                         <SwiperSlide key={product.id}>
 
                             <div className="hidden md:block h-full">
-                                <ProductCard product={product} />
+                                <ProductCard product={product} eager={index === 0} />
                             </div>
 
                             <div className="block md:hidden">
-                                <SpecialOfferMobileCard product={product} />
+                                <SpecialOfferMobileCard product={product} eager={index === 0} />
                             </div>
 
                         </SwiperSlide>

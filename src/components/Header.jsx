@@ -1,9 +1,10 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+
 import SearchBar from "./SearchBar";
 import CartIcon from "./CartIcon";
 import ThemeToggle from "./ThemeToggle";
@@ -65,10 +66,42 @@ function CategoryGridIcon({ className = "" }) {
             viewBox="0 0 24 24"
             fill="none"
         >
-            <rect x="3.5" y="3.5" width="7" height="7" rx="1.8" stroke="currentColor" strokeWidth="1.6" />
-            <rect x="13.5" y="3.5" width="7" height="7" rx="1.8" stroke="currentColor" strokeWidth="1.6" />
-            <rect x="3.5" y="13.5" width="7" height="7" rx="1.8" stroke="currentColor" strokeWidth="1.6" />
-            <rect x="13.5" y="13.5" width="7" height="7" rx="1.8" stroke="currentColor" strokeWidth="1.6" />
+            <rect
+                x="3.5"
+                y="3.5"
+                width="7"
+                height="7"
+                rx="1.8"
+                stroke="currentColor"
+                strokeWidth="1.6"
+            />
+            <rect
+                x="13.5"
+                y="3.5"
+                width="7"
+                height="7"
+                rx="1.8"
+                stroke="currentColor"
+                strokeWidth="1.6"
+            />
+            <rect
+                x="3.5"
+                y="13.5"
+                width="7"
+                height="7"
+                rx="1.8"
+                stroke="currentColor"
+                strokeWidth="1.6"
+            />
+            <rect
+                x="13.5"
+                y="13.5"
+                width="7"
+                height="7"
+                rx="1.8"
+                stroke="currentColor"
+                strokeWidth="1.6"
+            />
         </svg>
     );
 }
@@ -77,12 +110,13 @@ export default function Header() {
     const [menuOpen, setMenuOpen] = useState(false);
     const [megaMenuOpen, setMegaMenuOpen] = useState(false);
     const [mobileCategoriesOpen, setMobileCategoriesOpen] = useState(false);
+
     const [categories, setCategories] = useState([]);
     const [categoriesLoading, setCategoriesLoading] = useState(true);
-    const { user } = useAuth();
-    const pathname = usePathname();
 
-    // Load the real categories from the public categories API.
+    const { user } = useAuth();
+
+    // Load public categories.
     useEffect(() => {
         const controller = new AbortController();
 
@@ -93,14 +127,23 @@ export default function Header() {
                 });
 
                 if (!response.ok) {
-                    throw new Error(`Categories request failed: ${response.status}`);
+                    throw new Error(
+                        `Categories request failed: ${response.status}`
+                    );
                 }
 
                 const data = await response.json();
-                setCategories(Array.isArray(data) ? data : []);
+
+                setCategories(
+                    Array.isArray(data) ? data : []
+                );
             } catch (error) {
                 if (error.name !== "AbortError") {
-                    console.error("Could not load header categories:", error);
+                    console.error(
+                        "Could not load header categories:",
+                        error
+                    );
+
                     setCategories([]);
                 }
             } finally {
@@ -111,15 +154,9 @@ export default function Header() {
         }
 
         loadCategories();
+
         return () => controller.abort();
     }, []);
-
-    // Close navigation panels after route changes.
-    useEffect(() => {
-        setMenuOpen(false);
-        setMegaMenuOpen(false);
-        setMobileCategoriesOpen(false);
-    }, [pathname]);
 
     // Allow keyboard users to dismiss the desktop mega menu.
     useEffect(() => {
@@ -132,19 +169,33 @@ export default function Header() {
         };
 
         window.addEventListener("keydown", handleKeyDown);
-        return () => window.removeEventListener("keydown", handleKeyDown);
+
+        return () => {
+            window.removeEventListener("keydown", handleKeyDown);
+        };
     }, [megaMenuOpen]);
 
-    const closeMobileMenu = () => {
+    // Close all navigation panels.
+    const closeNavigation = () => {
         setMenuOpen(false);
+        setMegaMenuOpen(false);
         setMobileCategoriesOpen(false);
     };
 
+    const closeMobileMenu = closeNavigation;
+
     return (
         <header className="sticky top-0 z-50 border-b border-zinc-200/70 bg-white/95 shadow-sm backdrop-blur-xl dark:border-zinc-700/60 dark:bg-[#1E2640]/95">
+
             {/* Top row: brand, search, account and cart */}
             <div className="container-page flex h-16 items-center justify-between gap-3 sm:gap-5 lg:h-20 lg:gap-6">
-                <Link href="/" className="flex shrink-0 items-center" aria-label="صفحه اصلی برجک">
+
+                <Link
+                    href="/"
+                    onClick={closeNavigation}
+                    className="flex shrink-0 items-center"
+                    aria-label="صفحه اصلی برجک"
+                >
                     <Image
                         src="/images/logo.png"
                         alt="لوگوی برجک"
@@ -166,6 +217,7 @@ export default function Header() {
                             {user.role === "ADMIN" && (
                                 <Link
                                     href="/admin"
+                                    onClick={closeNavigation}
                                     className="hidden h-11 items-center justify-center rounded-2xl border border-zinc-200 bg-white px-5 text-sm font-bold text-[var(--color-primary)] transition-all duration-200 hover:border-[var(--color-accent)] hover:bg-zinc-50 hover:shadow-md dark:border-zinc-700 dark:bg-zinc-900 dark:text-[var(--color-accent)] dark:hover:bg-zinc-800 md:flex"
                                 >
                                     پنل ادمین
@@ -175,6 +227,7 @@ export default function Header() {
                             {user.role === "SUPPLIER" && (
                                 <Link
                                     href="/supplier"
+                                    onClick={closeNavigation}
                                     className="hidden h-11 items-center justify-center rounded-2xl border border-zinc-200 bg-white px-5 text-sm font-bold text-[var(--color-primary)] transition-all duration-200 hover:border-[var(--color-accent)] hover:bg-zinc-50 hover:shadow-md dark:border-zinc-700 dark:bg-zinc-900 dark:text-[var(--color-accent)] dark:hover:bg-zinc-800 md:flex"
                                 >
                                     پنل فروشگاه
@@ -183,6 +236,7 @@ export default function Header() {
 
                             <Link
                                 href="/profile"
+                                onClick={closeNavigation}
                                 className="hidden h-11 items-center justify-center rounded-2xl border border-zinc-200 bg-white px-5 text-sm font-bold text-zinc-700 transition hover:border-[var(--color-accent)] hover:bg-zinc-50 hover:text-[var(--color-accent)] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 md:flex"
                             >
                                 {user.name || "پروفایل"}
@@ -192,12 +246,15 @@ export default function Header() {
                         <>
                             <Link
                                 href="/login"
+                                onClick={closeNavigation}
                                 className="hidden h-11 items-center justify-center rounded-xl bg-[var(--color-primary)] px-5 text-sm font-medium text-white transition hover:bg-[var(--color-primary-hover)] md:flex"
                             >
                                 ورود
                             </Link>
+
                             <Link
                                 href="/register"
+                                onClick={closeNavigation}
                                 className="hidden h-11 items-center justify-center rounded-xl border border-[var(--color-accent)] px-5 text-sm font-medium text-[var(--color-accent)] transition hover:bg-[var(--color-accent)] hover:text-white md:flex"
                             >
                                 ثبت‌نام
@@ -214,12 +271,32 @@ export default function Header() {
                         className="flex h-11 w-11 items-center justify-center rounded-2xl border border-zinc-200 bg-white transition hover:border-[var(--color-accent)] hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800 md:hidden"
                     >
                         {menuOpen ? (
-                            <svg className="h-5 w-5 text-zinc-700 dark:text-zinc-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18 18 6M6 6l12 12" />
+                            <svg
+                                className="h-5 w-5 text-zinc-700 dark:text-zinc-200"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M6 18 18 6M6 6l12 12"
+                                />
                             </svg>
                         ) : (
-                            <svg className="h-5 w-5 text-zinc-700 dark:text-zinc-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                            <svg
+                                className="h-5 w-5 text-zinc-700 dark:text-zinc-200"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M4 6h16M4 12h16M4 18h16"
+                                />
                             </svg>
                         )}
                     </button>
@@ -231,15 +308,23 @@ export default function Header() {
                 className="relative hidden border-t border-zinc-200/70 dark:border-zinc-800 md:block"
                 onMouseLeave={() => setMegaMenuOpen(false)}
                 onBlur={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget)) {
+                    if (
+                        !event.currentTarget.contains(
+                            event.relatedTarget
+                        )
+                    ) {
                         setMegaMenuOpen(false);
                     }
                 }}
             >
                 <div className="container-page">
-                    <nav aria-label="منوی اصلی" className="flex items-center gap-1">
+                    <nav
+                        aria-label="منوی اصلی"
+                        className="flex items-center gap-1"
+                    >
                         <Link
                             href="/"
+                            onClick={closeNavigation}
                             onMouseEnter={() => setMegaMenuOpen(false)}
                             className="relative px-4 py-4 text-sm font-medium text-zinc-600 transition hover:text-[var(--color-accent)] dark:text-zinc-300"
                         >
@@ -252,7 +337,7 @@ export default function Header() {
                             aria-controls="products-mega-menu"
                             onMouseEnter={() => setMegaMenuOpen(true)}
                             onFocus={() => setMegaMenuOpen(true)}
-                            onClick={() => setMegaMenuOpen(true)}
+                            onClick={() => setMegaMenuOpen((current) => !current)}
                             className={`relative flex items-center gap-2 px-4 py-4 text-sm font-bold transition hover:text-[var(--color-accent)] ${
                                 megaMenuOpen
                                     ? "text-[var(--color-accent)]"
@@ -260,14 +345,27 @@ export default function Header() {
                             }`}
                         >
                             محصولات
-                            <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${megaMenuOpen ? "rotate-180" : ""}`} />
-                            <span className={`absolute inset-x-4 bottom-0 h-0.5 origin-center rounded-full bg-[var(--color-accent)] transition-transform duration-200 ${megaMenuOpen ? "scale-x-100" : "scale-x-0"}`} />
+
+                            <ChevronDown
+                                className={`h-4 w-4 transition-transform duration-200 ${
+                                    megaMenuOpen ? "rotate-180" : ""
+                                }`}
+                            />
+
+                            <span
+                                className={`absolute inset-x-4 bottom-0 h-0.5 origin-center rounded-full bg-[var(--color-accent)] transition-transform duration-200 ${
+                                    megaMenuOpen
+                                        ? "scale-x-100"
+                                        : "scale-x-0"
+                                }`}
+                            />
                         </button>
 
                         {staticNavLinks.slice(1).map((link) => (
                             <Link
                                 key={link.href}
                                 href={link.href}
+                                onClick={closeNavigation}
                                 onMouseEnter={() => setMegaMenuOpen(false)}
                                 className="relative px-4 py-4 text-sm font-medium text-zinc-600 transition hover:text-[var(--color-accent)] dark:text-zinc-300"
                             >
@@ -284,22 +382,32 @@ export default function Header() {
                     >
                         <div className="container-page py-5 sm:py-7">
                             <div className="grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-7">
+
                                 {/* Intro and all-products action */}
                                 <aside className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-[#1e2640] p-5 text-white sm:p-6">
                                     <div className="pointer-events-none absolute -left-12 -top-12 h-40 w-40 rounded-full bg-[var(--color-accent)]/20 blur-3xl" />
+
                                     <div className="relative">
                                         <span className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-[var(--color-accent-light)]">
                                             <CategoryGridIcon className="h-6 w-6" />
                                         </span>
-                                        <p className="text-xs font-medium text-white/60">فروشگاه آنلاین برجک</p>
-                                        <h2 className="mt-2 text-xl font-extrabold leading-8">از بین دسته‌بندی‌ها انتخاب کن</h2>
+
+                                        <p className="text-xs font-medium text-white/60">
+                                            فروشگاه آنلاین برجک
+                                        </p>
+
+                                        <h2 className="mt-2 text-xl font-extrabold leading-8">
+                                            از بین دسته‌بندی‌ها انتخاب کن
+                                        </h2>
+
                                         <p className="mt-2 text-sm leading-7 text-white/65">
                                             محصولات موردنظرت رو سریع‌تر پیدا کن و دسته‌بندی دلخواهت رو ببین.
                                         </p>
                                     </div>
+
                                     <Link
                                         href="/search"
-                                        onClick={() => setMegaMenuOpen(false)}
+                                        onClick={closeNavigation}
                                         className="relative mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[var(--color-accent-hover)]"
                                     >
                                         مشاهده همه محصولات
@@ -307,25 +415,37 @@ export default function Header() {
                                     </Link>
                                 </aside>
 
-                                {/* Categories fetched from /api/categories */}
+                                {/* Categories */}
                                 <section className="min-w-0">
                                     <div className="mb-4 flex items-center justify-between gap-3">
                                         <div>
-                                            <h2 className="text-base font-extrabold text-[var(--color-text)] sm:text-lg">دسته‌بندی محصولات</h2>
-                                            <p className="mt-1 text-xs text-[var(--color-text-muted)]">یک دسته را برای دیدن محصولات انتخاب کن</p>
+                                            <h2 className="text-base font-extrabold text-[var(--color-text)] sm:text-lg">
+                                                دسته‌بندی محصولات
+                                            </h2>
+
+                                            <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                                                یک دسته را برای دیدن محصولات انتخاب کن
+                                            </p>
                                         </div>
-                                        {!categoriesLoading && categories.length > 0 && (
-                                            <span className="shrink-0 rounded-full bg-[var(--color-surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
-                                                {categories.length} دسته
-                                            </span>
-                                        )}
+
+                                        {!categoriesLoading &&
+                                            categories.length > 0 && (
+                                                <span className="shrink-0 rounded-full bg-[var(--color-surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
+                                                    {categories.length} دسته
+                                                </span>
+                                            )}
                                     </div>
 
                                     {categoriesLoading ? (
                                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                                            {Array.from({ length: 6 }).map((_, index) => (
-                                                <div key={index} className="h-[74px] animate-pulse rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-2)]" />
-                                            ))}
+                                            {Array.from({ length: 6 }).map(
+                                                (_, index) => (
+                                                    <div
+                                                        key={index}
+                                                        className="h-[74px] animate-pulse rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-2)]"
+                                                    />
+                                                )
+                                            )}
                                         </div>
                                     ) : categories.length > 0 ? (
                                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -333,23 +453,34 @@ export default function Header() {
                                                 <Link
                                                     key={category.id}
                                                     href={getCategoryHref(category)}
-                                                    onClick={() => setMegaMenuOpen(false)}
+                                                    onClick={closeNavigation}
                                                     className="group flex min-h-[74px] items-center justify-between gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-3 transition duration-200 hover:-translate-y-0.5 hover:border-[var(--color-accent)] hover:bg-[var(--color-surface-2)] hover:shadow-md sm:px-4"
                                                 >
                                                     <span className="flex min-w-0 items-center gap-2.5">
                                                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-surface-2)] text-[var(--color-primary)] transition group-hover:bg-[var(--color-accent)] group-hover:text-white dark:text-[var(--color-accent-light)]">
                                                             <CategoryGridIcon className="h-[18px] w-[18px]" />
                                                         </span>
-                                                        <span className="line-clamp-2 text-sm font-bold leading-6 text-[var(--color-text)]">{category.title}</span>
+
+                                                        <span className="line-clamp-2 text-sm font-bold leading-6 text-[var(--color-text)]">
+                                                            {category.title}
+                                                        </span>
                                                     </span>
+
                                                     <ArrowLeft className="h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition group-hover:-translate-x-1 group-hover:text-[var(--color-accent)]" />
                                                 </Link>
                                             ))}
                                         </div>
                                     ) : (
                                         <div className="rounded-2xl border border-dashed border-[var(--color-border)] px-4 py-8 text-center">
-                                            <p className="text-sm text-[var(--color-text-muted)]">در حال حاضر دسته‌بندی‌ای برای نمایش وجود ندارد.</p>
-                                            <Link href="/search" onClick={() => setMegaMenuOpen(false)} className="mt-3 inline-flex text-sm font-bold text-[var(--color-accent)] hover:underline">
+                                            <p className="text-sm text-[var(--color-text-muted)]">
+                                                در حال حاضر دسته‌بندی‌ای برای نمایش وجود ندارد.
+                                            </p>
+
+                                            <Link
+                                                href="/search"
+                                                onClick={closeNavigation}
+                                                className="mt-3 inline-flex text-sm font-bold text-[var(--color-accent)] hover:underline"
+                                            >
                                                 مشاهده همه محصولات
                                             </Link>
                                         </div>
@@ -363,12 +494,18 @@ export default function Header() {
 
             {/* Mobile navigation */}
             {menuOpen && (
-                <div id="mobile-navigation" className="border-t border-zinc-200 bg-white px-4 pb-5 dark:border-zinc-700 dark:bg-[#1E2640] md:hidden">
+                <div
+                    id="mobile-navigation"
+                    className="border-t border-zinc-200 bg-white px-4 pb-5 dark:border-zinc-700 dark:bg-[#1E2640] md:hidden"
+                >
                     <div className="mb-3 mt-4">
                         <SearchBar />
                     </div>
 
-                    <nav aria-label="منوی موبایل" className="flex flex-col">
+                    <nav
+                        aria-label="منوی موبایل"
+                        className="flex flex-col"
+                    >
                         <Link
                             href="/"
                             onClick={closeMobileMenu}
@@ -388,20 +525,33 @@ export default function Header() {
                         <div className="border-b border-zinc-100 dark:border-zinc-800">
                             <button
                                 type="button"
-                                onClick={() => setMobileCategoriesOpen((current) => !current)}
+                                onClick={() =>
+                                    setMobileCategoriesOpen(
+                                        (current) => !current
+                                    )
+                                }
                                 aria-expanded={mobileCategoriesOpen}
                                 className="flex w-full items-center justify-between gap-3 py-3 text-right text-sm font-bold text-zinc-700 transition hover:text-[var(--color-accent)] dark:text-zinc-200"
                             >
-                                <span className="flex items-center gap-2">
-                                    دسته بندی محصولات
+                                <span>
+                                    دسته‌بندی محصولات
                                 </span>
-                                <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${mobileCategoriesOpen ? "rotate-180" : ""}`} />
+
+                                <ChevronDown
+                                    className={`h-4 w-4 transition-transform duration-200 ${
+                                        mobileCategoriesOpen
+                                            ? "rotate-180"
+                                            : ""
+                                    }`}
+                                />
                             </button>
 
                             {mobileCategoriesOpen && (
                                 <div className="mb-3 grid grid-cols-2 gap-2 rounded-2xl p-2">
                                     {categoriesLoading ? (
-                                        <p className="col-span-2 px-2 py-3 text-xs text-[var(--color-text-muted)]">در حال دریافت دسته‌بندی‌ها...</p>
+                                        <p className="col-span-2 px-2 py-3 text-xs text-[var(--color-text-muted)]">
+                                            در حال دریافت دسته‌بندی‌ها...
+                                        </p>
                                     ) : categories.length > 0 ? (
                                         categories.map((category) => (
                                             <Link
@@ -414,7 +564,9 @@ export default function Header() {
                                             </Link>
                                         ))
                                     ) : (
-                                        <p className="col-span-2 px-2 py-3 text-xs text-[var(--color-text-muted)]">دسته‌بندی‌ای برای نمایش وجود ندارد.</p>
+                                        <p className="col-span-2 px-2 py-3 text-xs text-[var(--color-text-muted)]">
+                                            دسته‌بندی‌ای برای نمایش وجود ندارد.
+                                        </p>
                                     )}
                                 </div>
                             )}
@@ -436,28 +588,56 @@ export default function Header() {
                         {user ? (
                             <>
                                 {user.role === "ADMIN" && (
-                                    <Link onClick={closeMobileMenu} href="/admin" className="flex h-11 flex-1 items-center justify-center rounded-xl bg-zinc-100 text-sm text-zinc-700 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+                                    <Link
+                                        onClick={closeMobileMenu}
+                                        href="/admin"
+                                        className="flex h-11 flex-1 items-center justify-center rounded-xl bg-zinc-100 text-sm text-zinc-700 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                                    >
                                         پنل ادمین
                                     </Link>
                                 )}
+
                                 {user.role === "SUPPLIER" && (
-                                    <Link onClick={closeMobileMenu} href="/supplier" className="flex h-11 flex-1 items-center justify-center rounded-xl bg-zinc-100 text-sm text-zinc-700 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+                                    <Link
+                                        onClick={closeMobileMenu}
+                                        href="/supplier"
+                                        className="flex h-11 flex-1 items-center justify-center rounded-xl bg-zinc-100 text-sm text-zinc-700 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                                    >
                                         پنل فروشگاه
                                     </Link>
                                 )}
-                                <Link onClick={closeMobileMenu} href="/cart" className="flex h-11 flex-1 items-center justify-center rounded-xl bg-zinc-100 text-sm text-zinc-700 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+
+                                <Link
+                                    onClick={closeMobileMenu}
+                                    href="/cart"
+                                    className="flex h-11 flex-1 items-center justify-center rounded-xl bg-zinc-100 text-sm text-zinc-700 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                                >
                                     سبد خرید
                                 </Link>
-                                <Link onClick={closeMobileMenu} href="/profile" className="flex h-11 flex-1 items-center justify-center rounded-xl bg-zinc-100 text-sm text-zinc-700 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+
+                                <Link
+                                    onClick={closeMobileMenu}
+                                    href="/profile"
+                                    className="flex h-11 flex-1 items-center justify-center rounded-xl bg-zinc-100 text-sm text-zinc-700 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                                >
                                     پروفایل
                                 </Link>
                             </>
                         ) : (
                             <>
-                                <Link onClick={closeMobileMenu} href="/login" className="flex h-11 flex-1 items-center justify-center rounded-xl border border-[var(--color-accent)] text-sm text-[var(--color-accent)] transition hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                                <Link
+                                    onClick={closeMobileMenu}
+                                    href="/login"
+                                    className="flex h-11 flex-1 items-center justify-center rounded-xl border border-[var(--color-accent)] text-sm text-[var(--color-accent)] transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                                >
                                     ورود
                                 </Link>
-                                <Link onClick={closeMobileMenu} href="/register" className="flex h-11 flex-1 items-center justify-center rounded-xl bg-[var(--color-primary)] text-sm text-white transition hover:bg-[var(--color-primary-hover)]">
+
+                                <Link
+                                    onClick={closeMobileMenu}
+                                    href="/register"
+                                    className="flex h-11 flex-1 items-center justify-center rounded-xl bg-[var(--color-primary)] text-sm text-white transition hover:bg-[var(--color-primary-hover)]"
+                                >
                                     ثبت‌نام
                                 </Link>
                             </>

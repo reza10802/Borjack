@@ -166,7 +166,11 @@ export async function POST(req) {
       }
       return NextResponse.json(
         {
-          error: "شماره موبایل یا رمز عبور اشتباه است.",
+          // Account-existence disclosure is intentional for the requested login UX.
+          // Keep the same status code and rate limits for both failure cases.
+          error: !user
+            ? "هیچ حسابی با این شماره تلفن در سایت وجود ندارد."
+            : "شماره موبایل یا رمز عبور اشتباه است.",
           ...(requiresCaptcha ? { requiresCaptcha: true } : {}),
         },
         { status: 401, headers: { "Cache-Control": "no-store" } },

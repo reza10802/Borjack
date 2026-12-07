@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import BackButton from "@/components/BackButton";
 import { BookmarkIcon as BookmarkOutline } from "@heroicons/react/24/outline";
@@ -30,10 +31,14 @@ const Stars = ({ rating, interactive = false, onRate }) => (
 );
 
 export default function ProductPage({ product }) {
-    const slug = product?.slug;
-
     const { user } = useAuth();
     const { addToCart } = useCart();
+    const router = useRouter();
+
+    const userId = user?.id ?? null;
+    const productId = product?.id ?? null;
+
+    const wishlistIdentity = `${userId ?? "guest"}:${productId ?? ""}`;
 
     const [selectedImage, setSelectedImage] = useState(0);
     const [quantity, setQuantity] = useState(1);
@@ -47,12 +52,40 @@ export default function ProductPage({ product }) {
     const [reviewMessage, setReviewMessage] = useState("");
     const [reviewError, setReviewError] = useState("");
 
-    const [isWishlisted, setIsWishlisted] = useState(false);
+    const [wishlistState, setWishlistState] = useState({
+        identity: null,
+        value: false,
+    });
+
+    const isWishlisted =
+        Boolean(userId) &&
+        (
+            wishlistState.identity === wishlistIdentity
+                ? wishlistState.value
+                : Boolean(product?.isWishlisted)
+        );
+
     const [wishlistLoading, setWishlistLoading] = useState(false);
-    const [imageLoaded, setImageLoaded] = useState(false);
+    const [loadedImageUrl, setLoadedImageUrl] = useState(null);
     const [lightboxOpen, setLightboxOpen] = useState(false);
 
     const [cartError, setCartError] = useState("");
+
+    const gallery =
+        product?.images?.length > 0
+            ? product.images
+            : product?.image
+                ? [{ url: product.image }]
+                : [];
+
+    const currentImageUrl =
+        gallery[selectedImage]?.url ?? gallery[0]?.url ?? null;
+
+    const imageLoaded =
+        Boolean(currentImageUrl) &&
+        loadedImageUrl === currentImageUrl;
+
+    const slug = product?.slug;
 
     useEffect(() => {
         const handleKey = (e) => {
@@ -67,14 +100,12 @@ export default function ProductPage({ product }) {
     }, []);
 
     useEffect(() => {
-        if (!user || !product?.id) {
-            setIsWishlisted(false);
-            return;
-        }
+        if (!userId || !productId) return;
 
         const controller = new AbortController();
+        const identity = wishlistIdentity;
 
-        const fetchWishlistStatus = async () => {
+        async function fetchWishlistStatus() {
             try {
                 const res = await fetch("/api/wishlist", {
                     signal: controller.signal,
@@ -83,19 +114,26 @@ export default function ProductPage({ product }) {
                 if (!res.ok) return;
 
                 const data = await res.json();
-                const exists = data.some((item) => item.productId === product.id);
-                setIsWishlisted(exists);
+
+                const exists =
+                    Array.isArray(data) &&
+                    data.some((item) => item.productId === productId);
+
+                setWishlistState({
+                    identity,
+                    value: exists,
+                });
             } catch (error) {
                 if (error.name !== "AbortError") {
-                    console.error(error);
+                    console.error("Could not load wishlist status:", error);
                 }
             }
-        };
+        }
 
         fetchWishlistStatus();
 
         return () => controller.abort();
-    }, [user, product?.id]);
+    }, [userId, productId, wishlistIdentity]);
     // disable scroll when modal open
     useEffect(() => {
         if (lightboxOpen) {
@@ -108,10 +146,6 @@ export default function ProductPage({ product }) {
             document.body.style.overflow = "";
         };
     }, [lightboxOpen]);
-
-    useEffect(() => {
-        setImageLoaded(false);
-    }, [selectedImage]);
 
     if (!product) return null;
 
@@ -169,12 +203,13 @@ export default function ProductPage({ product }) {
     };
 
     const handleToggleWishlist = async () => {
-        if (!user) {
-            window.location.href = "/login";
+        if (!userId) {
+            router.push("/login");
             return;
         }
 
         if (wishlistLoading) return;
+
         setWishlistLoading(true);
 
         try {
@@ -184,7 +219,11 @@ export default function ProductPage({ product }) {
                 });
 
                 if (res.ok) {
-                    setIsWishlisted(false);
+                    setWishlistState({
+                        identity: wishlistIdentity,
+                        value: false,
+                    });
+
                     window.dispatchEvent(new Event("wishlist-updated"));
                 }
             } else {
@@ -199,12 +238,16 @@ export default function ProductPage({ product }) {
                 });
 
                 if (res.ok) {
-                    setIsWishlisted(true);
+                    setWishlistState({
+                        identity: wishlistIdentity,
+                        value: true,
+                    });
+
                     window.dispatchEvent(new Event("wishlist-updated"));
                 }
             }
         } catch (error) {
-            console.error(error);
+            console.error("Wishlist error:", error);
         } finally {
             setWishlistLoading(false);
         }
@@ -253,11 +296,6 @@ export default function ProductPage({ product }) {
             setReviewSubmitting(false);
         }
     };
-
-    const gallery =
-        product.images?.length > 0
-            ? product.images
-            : [{ url: product.image }];
 
     const nextImage = () => {
         setSelectedImage((prev) => (prev + 1) % gallery.length);
@@ -312,12 +350,10 @@ export default function ProductPage({ product }) {
                                     src={gallery[selectedImage].url}
                                     alt={product.title}
                                     fill
-                                    priority={selectedImage === 0}
+                                    loading={selectedImage === 0 ? "eager" : "lazy"}
                                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 40vw"
-                                    onLoad={(e) => {
-                                        if (e.target.complete) {
-                                            setImageLoaded(true);
-                                        }
+                                    onLoad={() => {
+                                        setLoadedImageUrl(currentImageUrl);
                                     }}
                                     className={`
                                         object-cover hover:scale-105 transition-all duration-500
@@ -562,12 +598,12 @@ export default function ProductPage({ product }) {
                                         quantity > MAX_QUANTITY_PER_ITEM
                                     }
                                     className={`flex-1 rounded-xl py-3 text-sm font-medium transition ${availableStock <= 0 ||
-                                            quantity > availableStock ||
-                                            quantity > MAX_QUANTITY_PER_ITEM
-                                            ? "cursor-not-allowed border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-text-muted)]"
-                                            : added
-                                                ? "bg-green-500 text-white"
-                                                : "btn-primary text-white"
+                                        quantity > availableStock ||
+                                        quantity > MAX_QUANTITY_PER_ITEM
+                                        ? "cursor-not-allowed border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-text-muted)]"
+                                        : added
+                                            ? "bg-green-500 text-white"
+                                            : "btn-primary text-white"
                                         }`}
                                 >
                                     {availableStock <= 0
