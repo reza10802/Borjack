@@ -7,11 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "postinstall": "prisma generate",
-    "db:verify-constraints": "node scripts/verify-db-constraints.mjs"
-  },
-  "prisma": {
-    "seed": "node prisma/seed.js"
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",

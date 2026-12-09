@@ -99,11 +99,12 @@ const selectStyles = {
     marginBottom: 2,
     padding: "10px 12px",
     fontSize: 14,
-    cursor: "pointer",
+    cursor: state.isDisabled ? "not-allowed" : "pointer",
+    opacity: state.isDisabled ? 0.5 : 1,
     color: "var(--color-text)",
     backgroundColor: state.isSelected
       ? "var(--color-accent)"
-      : state.isFocused
+      : state.isFocused && !state.isDisabled
         ? "var(--color-surface-2)"
         : "transparent",
   }),
@@ -161,6 +162,135 @@ function getSafeInteger(value, fallback = 0) {
   const number = Number(value);
 
   return Number.isSafeInteger(number) ? number : fallback;
+}
+
+// نرمال‌سازی متن برای جست‌وجوی بهتر فارسی در دسته‌بندی‌ها
+function normalizeCategorySearch(value) {
+  return String(value ?? "")
+    .normalize("NFC")
+    .replace(/[يى]/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/[\u200c\u200f]/g, " ")
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase("fa-IR");
+}
+
+// تبدیل دسته‌بندی‌های تخت API به گزینه‌های مرتب‌شده بر اساس والد و فرزند
+function buildCategoryOptions(categories) {
+  if (!Array.isArray(categories) || categories.length === 0) {
+    return [];
+  }
+
+  const normalizedCategories = categories
+    .filter(
+      (category) =>
+        category && Number.isSafeInteger(Number(category.id))
+    )
+    .map((category) => ({
+      ...category,
+      _id: Number(category.id),
+      _parentId:
+        category.parentId === null || category.parentId === undefined
+          ? null
+          : Number(category.parentId),
+    }));
+
+  const categoryMap = new Map(
+    normalizedCategories.map((category) => [category._id, category])
+  );
+
+  const childrenMap = new Map();
+  const roots = [];
+
+  normalizedCategories.forEach((category) => {
+    const parentId = category._parentId;
+
+    if (
+      parentId === null ||
+      parentId === category._id ||
+      !categoryMap.has(parentId)
+    ) {
+      roots.push(category);
+      return;
+    }
+
+    if (!childrenMap.has(parentId)) {
+      childrenMap.set(parentId, []);
+    }
+
+    childrenMap.get(parentId).push(category);
+  });
+
+  const sortCategories = (items) => {
+    items.sort((a, b) => {
+      const orderDifference =
+        (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0);
+
+      if (orderDifference !== 0) return orderDifference;
+
+      return String(a.title || "").localeCompare(
+        String(b.title || ""),
+        "fa"
+      );
+    });
+  };
+
+  sortCategories(roots);
+  childrenMap.forEach(sortCategories);
+
+  const options = [];
+  const visited = new Set();
+
+  const visit = (
+    category,
+    depth = 0,
+    parentPath = [],
+    ancestorsActive = true
+  ) => {
+    if (visited.has(category._id)) return;
+
+    visited.add(category._id);
+
+    const title = String(category.title || "").trim();
+    const isActiveInTree =
+      ancestorsActive && category.isActive !== false;
+
+    const searchPath = [...parentPath, title].filter(Boolean);
+
+    options.push({
+      value: category.id,
+      label: title,
+      title,
+      depth,
+      searchText: searchPath.join(" "),
+      isDisabled: !isActiveInTree,
+    });
+
+    const children = childrenMap.get(category._id) || [];
+
+    children.forEach((child) =>
+      visit(child, depth + 1, searchPath, isActiveInTree)
+    );
+  };
+
+  roots.forEach((root) => visit(root));
+
+  // اگر داده قدیمی یا چرخه‌ای در دیتابیس وجود داشته باشد،
+  // دسته‌های باقی‌مانده هم از فهرست حذف نمی‌شوند.
+  normalizedCategories.forEach((category) => {
+    if (!visited.has(category._id)) {
+      visit(category);
+    }
+  });
+
+  return options;
+}
+
+function getDefaultCategoryId(categories) {
+  const options = buildCategoryOptions(categories);
+  return options.find((option) => !option.isDisabled)?.value ?? "";
 }
 
 /**
@@ -613,17 +743,28 @@ export default function AdminProductsPage() {
 
         if (controller.signal.aborted) return;
 
-        const receivedCategories = data.categories || [];
+        const receivedCategories = Array.isArray(data.categories)
+          ? data.categories
+          : [];
 
         setCategories(receivedCategories);
 
-        if (receivedCategories.length > 0) {
-          setForm((prev) => ({
+        const defaultCategoryId =
+          getDefaultCategoryId(receivedCategories);
+
+        setForm((prev) => {
+          const currentCategoryExists = receivedCategories.some(
+            (category) =>
+              String(category.id) === String(prev.categoryId)
+          );
+
+          return {
             ...prev,
-            categoryId:
-              prev.categoryId || receivedCategories[0].id,
-          }));
-        }
+            categoryId: currentCategoryExists
+              ? prev.categoryId
+              : defaultCategoryId,
+          };
+        });
       } catch (error) {
         if (
           error.name === "AbortError" ||
@@ -1373,7 +1514,7 @@ export default function AdminProductsPage() {
 
       setForm({
         ...emptyForm,
-        categoryId: categories[0]?.id ?? "",
+        categoryId: getDefaultCategoryId(categories),
       });
 
       setFormError("");
@@ -1394,10 +1535,7 @@ export default function AdminProductsPage() {
     }
   };
 
-  const categoryOptions = categories.map((category) => ({
-    value: category.id,
-    label: category.title,
-  }));
+  const categoryOptions = buildCategoryOptions(categories);
 
   // انصراف از ایجاد یا ویرایش
   const cancelEdit = () => {
@@ -1405,7 +1543,7 @@ export default function AdminProductsPage() {
 
     setForm({
       ...emptyForm,
-      categoryId: categories[0]?.id ?? "",
+      categoryId: getDefaultCategoryId(categories),
     });
 
     setFormError("");
@@ -1643,7 +1781,7 @@ export default function AdminProductsPage() {
 
                   setForm({
                     ...emptyForm,
-                    categoryId: categories[0]?.id ?? "",
+                    categoryId: getDefaultCategoryId(categories),
                   });
 
                   setFormError("");
@@ -1747,15 +1885,54 @@ export default function AdminProductsPage() {
                     categoryId: selected?.value ?? "",
                   }))
                 }
+                filterOption={(option, inputValue) => {
+                  const query = normalizeCategorySearch(inputValue);
+
+                  if (!query) return true;
+
+                  return normalizeCategorySearch(
+                    option.data.searchText || option.data.title
+                  ).includes(query);
+                }}
+                formatOptionLabel={(option) => (
+                  <div
+                    className="flex min-w-0 items-center gap-2"
+                    style={{ paddingRight: `${option.depth * 14}px` }}
+                  >
+                    {option.depth > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="shrink-0 text-[var(--color-text-muted)]"
+                      >
+                        └
+                      </span>
+                    )}
+
+                    <span className="min-w-0 truncate">
+                      {option.title}
+                    </span>
+
+                    {option.isDisabled && (
+                      <span className="mr-auto shrink-0 text-[10px] text-[var(--color-text-muted)]">
+                        غیرفعال
+                      </span>
+                    )}
+                  </div>
+                )}
                 placeholder="انتخاب دسته‌بندی"
                 noOptionsMessage={() =>
                   "دسته‌بندی‌ای یافت نشد"
                 }
                 isSearchable
                 isClearable
+                isOptionDisabled={(option) => option.isDisabled}
                 className="min-w-0 text-sm"
                 classNamePrefix="react-select"
               />
+
+              <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
+                زیر‌دسته‌ها با تورفتگی از دسته اصلی مشخص شده‌اند. می‌توانی نام دسته یا نام والد آن را جست‌وجو کنی. دسته‌های غیرفعال قابل انتخاب نیستند.
+              </p>
             </div>
 
             {/* مالک محصول */}

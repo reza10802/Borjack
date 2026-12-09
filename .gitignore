@@ -56,3 +56,8 @@ FutureTask.txt
 # Ignore environment-specific files
 .env.*
 !.env.example
+
+# Local-only test seed files
+/prisma/seed.js
+/prisma/seed/
+/local-only/

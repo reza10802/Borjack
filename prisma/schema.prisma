@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client-js"
   output   = "../src/generated/prisma"
@@ -77,21 +78,13 @@ model Coupon {
   code String     @unique
   type CouponType
 
-  // درصد تخفیف یا مبلغ ثابت به تومان.
-  // برای FREE_SHIPPING مقدار null است.
   value Int?
-
-  // حداقل مبلغ کالاها برای استفاده از کوپن
   minOrderAmount Int @default(0)
-
-  // سقف تخفیف برای کوپن درصدی
   maxDiscountAmount Int?
-
   description String?
 
   startsAt  DateTime?
   expiresAt DateTime?
-
   isActive Boolean @default(true)
 
   orders Order[]
@@ -112,9 +105,7 @@ model Transaction {
   refId     String?
 
   amount Int
-
   status TransactionStatus @default(PENDING)
-
   gateway String @default("ZARINPAL")
 
   createdAt DateTime @default(now())
@@ -135,10 +126,8 @@ enum LogAction {
   VERIFY_OTP
   BLOCK_USER
   UNBLOCK_USER
-
   LOGIN
   LOGOUT
-
   CREATE_TASK
   UPDATE_TASK
   DELETE_TASK
@@ -255,10 +244,31 @@ model Category {
   title String @unique
   slug  String @unique
 
+  // توضیحات دسته‌بندی برای صفحه دسته
+  description String?
+
+  // نام آیکون از مجموعه آیکون‌های مجاز رابط کاربری
+  // مانند Smartphone یا Shirt
+  icon String?
+
+  // ارتباط دسته‌بندی اصلی و زیر‌دسته‌ها
+  parentId Int?
+  parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryHierarchy")
+
+  // ترتیب نمایش
+  sortOrder Int @default(0)
+
+  // امکان غیرفعال کردن دسته بدون حذف آن
+  isActive Boolean @default(true)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   products Product[]
+
+  @@index([parentId, sortOrder])
+  @@index([isActive, sortOrder])
 }
 
 model Brand {
@@ -323,8 +333,6 @@ model Product {
 
   isPublished Boolean @default(true)
 
-  // اگر محصول منتشرشده ویرایش محتوایی شود،
-  // پس از تأیید مجدد ادمین دوباره منتشر می‌شود.
   republishAfterReview Boolean @default(false)
 
   reviewStatus ProductReviewStatus @default(APPROVED)
@@ -333,12 +341,9 @@ model Product {
   slug          String? @unique
   reservedStock Int     @default(0)
 
-  // Internal owner. NULL = Borjak-owned (admin-created / legacy).
-  // Never expose publicly.
   supplierId String?
   supplier   User?   @relation("ProductSupplier", fields: [supplierId], references: [id], onDelete: Restrict)
 
-  // Soft delete / Archive
   deletedAt DateTime?
 
   wishlistItems WishlistItem[]
@@ -351,6 +356,9 @@ model Product {
   @@index([deletedAt])
   @@index([isPublished, deletedAt])
   @@index([supplierId, deletedAt])
+
+  // بهینه‌سازی دریافت محصولات یک دسته و محصولات مرتبط
+  @@index([categoryId, isPublished, deletedAt])
 }
 
 model ProductImage {
@@ -420,7 +428,6 @@ model Order {
   refId            String?
   paidAt           DateTime?
 
-  // اطلاعات گیرنده
   receiverName  String
   receiverPhone String
 
@@ -433,25 +440,18 @@ model Order {
   address    String
   postalCode String
 
-  // Legacy order-level shipping fields retained for backwards compatibility.
-  // New multi-seller shipment data is stored in OrderFulfillment.
   shippingMethod ShippingMethod?
   shippingCost   Int             @default(0)
 
-  // Store coupon snapshot at checkout.
   couponId   Int?
   couponCode String?
   couponType CouponType?
 
-  // Discount applied to merchandise (Toman).
-  couponDiscount Int @default(0)
-
-  // Discount applied to shipping (Toman).
+  couponDiscount         Int @default(0)
   couponShippingDiscount Int @default(0)
 
   coupon Coupon? @relation(fields: [couponId], references: [id], onDelete: SetNull)
 
-  // Payment gateway fee recovered in checkout (Toman).
   gatewayFee Int @default(0)
 
   trackingCode String?
@@ -503,28 +503,19 @@ model OrderItem {
   productId Int
   quantity  Int
 
-  // Final customer price at purchase time (Toman)
   price Int
 
-  // Financial snapshots at purchase time.
-  // NULL values are retained for historical orders.
   basePriceAtPurchase         Int?
   commissionPercentAtPurchase Int?
 
-  // Customer regular price before supplier discount.
   originalPriceAtPurchase Int?
 
-  // Supplier discount snapshots.
   supplierDiscountPercentAtPurchase Int?
   supplierDiscountAmountAtPurchase  Int?
 
-  // Actual supplier payout and Borjak commission per unit.
   supplierPayoutAtPurchase   Int?
   commissionAmountAtPurchase Int?
 
-  // Snapshot of the seller who owned the product when this order item was created.
-  // NULL + supplierSnapshotCaptured=true means Borjak-owned.
-  // Existing rows remain false until their historical ownership is explicitly resolved.
   supplierId               String?
   supplierSnapshotCaptured Boolean @default(false)
 
@@ -540,8 +531,6 @@ model OrderItem {
   @@index([supplierSnapshotCaptured])
 }
 
-// One fulfillment per seller (including Borjak itself) within a customer order.
-// sellerKey is "SUPPLIER:<userId>" or "BORJAK" for Borjak-owned items.
 model OrderFulfillment {
   id                  String            @id @default(cuid())
   orderId             Int
@@ -570,7 +559,6 @@ model OrderFulfillment {
   @@index([trackingCode])
 }
 
-// Connects the original order lines to the seller-specific parcel.
 model FulfillmentItem {
   id            Int    @id @default(autoincrement())
   fulfillmentId String
@@ -611,8 +599,6 @@ model Task {
   priority Priority   @default(MEDIUM)
   status   TaskStatus @default(TODO)
 
-  // برای سازگاری با کدهای قدیمی حفظ شده است.
-  // در APIها با status هماهنگ نگه داشته می‌شود.
   done Boolean @default(false)
 
   dueAt            DateTime?
@@ -652,7 +638,6 @@ model RateLimitBucket {
   @@index([windowStart])
 }
 
-// History of every payment authority issued (survives order/transaction changes).
 model PaymentAttempt {
   id        String   @id @default(cuid())
   orderId   Int
@@ -660,7 +645,7 @@ model PaymentAttempt {
   authority String   @unique
   amount    Int
   gateway   String   @default("ZARINPAL")
-  status    String   @default("PENDING") // PENDING | PAID | FAILED | EXPIRED | REVIEW
+  status    String   @default("PENDING")
   refId     String?
   note      String?
   createdAt DateTime @default(now())

@@ -1,3 +1,4 @@
+
 import Breadcrumb from "@/components/Breadcrumb";
 import ProductCard from "@/components/ProductCard";
 
@@ -10,9 +11,7 @@ import {
   toPublicCardProduct,
 } from "@/lib/public-product";
 
-import {
-  absoluteUrl,
-} from "@/lib/site-config";
+import { absoluteUrl } from "@/lib/site-config";
 
 const PUBLISHED_PRODUCT_WHERE = {
   isPublished: true,
@@ -27,28 +26,204 @@ function decodeSlug(value) {
   }
 }
 
-async function getCategory(slug) {
-  return prisma.category.findUnique({
-    where: {
-      slug,
-    },
-  });
-}
+// دریافت اطلاعات دسته‌بندی، والدها و تمام زیر‌دسته‌ها
+async function getCategoryData(slug) {
+  const [category, categories] = await Promise.all([
+    prisma.category.findUnique({
+      where: { slug },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        description: true,
+        parentId: true,
+        isActive: true,
+      },
+    }),
 
-async function getPublishedProductCount(categoryId) {
-  return prisma.product.count({
+    prisma.category.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        parentId: true,
+        sortOrder: true,
+      },
+    }),
+  ]);
+
+  if (!category || !category.isActive) {
+    return null;
+  }
+
+  const categoryMap = new Map(
+    categories.map((item) => [item.id, item])
+  );
+
+  // دسته فعلی باید در فهرست دسته‌های فعال وجود داشته باشد.
+  if (!categoryMap.has(category.id)) {
+    return null;
+  }
+
+  // ساخت نقشه والد و فرزند
+  const childrenMap = new Map();
+
+  categories.forEach((item) => {
+    if (item.parentId === null) return;
+
+    if (!childrenMap.has(item.parentId)) {
+      childrenMap.set(item.parentId, []);
+    }
+
+    childrenMap.get(item.parentId).push(item);
+  });
+
+  // مرتب‌سازی زیر‌دسته‌ها
+  childrenMap.forEach((children) => {
+    children.sort((a, b) => {
+      const orderDifference =
+        (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+
+      if (orderDifference !== 0) {
+        return orderDifference;
+      }
+
+      return a.title.localeCompare(b.title, "fa");
+    });
+  });
+
+  // دریافت مسیر والدهای دسته فعلی
+  const categoryPath = [];
+  const ancestorVisited = new Set();
+
+  let current = category;
+
+  while (current) {
+    if (ancestorVisited.has(current.id)) {
+      return null;
+    }
+
+    ancestorVisited.add(current.id);
+    categoryPath.push(current);
+
+    if (current.parentId === null) {
+      break;
+    }
+
+    current = categoryMap.get(current.parentId);
+
+    // اگر والد غیرفعال یا حذف شده باشد،
+    // این دسته نیز در بخش عمومی نمایش داده نمی‌شود.
+    if (!current) {
+      return null;
+    }
+  }
+
+  categoryPath.reverse();
+
+  // دریافت تمام شناسه‌های دسته فعلی و زیر‌دسته‌ها
+  function collectBranchIds(rootId) {
+    const result = [];
+    const visited = new Set();
+    const stack = [rootId];
+
+    while (stack.length > 0) {
+      const id = stack.pop();
+
+      if (visited.has(id)) continue;
+
+      visited.add(id);
+      result.push(id);
+
+      const children = childrenMap.get(id) || [];
+
+      children.forEach((child) => {
+        stack.push(child.id);
+      });
+    }
+
+    return result;
+  }
+
+  const categoryIds = collectBranchIds(category.id);
+
+  // شمارش محصولات منتشرشده هر دسته
+  const productCounts = await prisma.product.groupBy({
+    by: ["categoryId"],
     where: {
       ...PUBLISHED_PRODUCT_WHERE,
-      categoryId,
+      categoryId: {
+        in: categoryIds,
+      },
+    },
+    _count: {
+      _all: true,
     },
   });
+
+  const productCountMap = new Map(
+    productCounts.map((item) => [
+      item.categoryId,
+      item._count._all,
+    ])
+  );
+
+  const getBranchProductCount = (rootId) => {
+    const branchIds = collectBranchIds(rootId);
+
+    return branchIds.reduce(
+      (total, id) =>
+        total + (productCountMap.get(id) || 0),
+      0
+    );
+  };
+
+  // فقط زیر‌دسته‌هایی که محصول منتشرشده دارند
+  const childCategories = (
+    childrenMap.get(category.id) || []
+  )
+    .map((child) => ({
+      ...child,
+      productCount: getBranchProductCount(child.id),
+    }))
+    .filter((child) => child.productCount > 0);
+
+  const productCount = getBranchProductCount(category.id);
+
+  return {
+    category,
+    categoryPath,
+    categoryIds,
+    childCategories,
+    productCount,
+  };
 }
 
-async function getProducts(categoryId) {
+// توضیحات پیش‌فرض دسته
+function getCategoryDescription(title) {
+  return (
+    `مشاهده و بررسی محصولات ${title} در فروشگاه اینترنتی برجک. ` +
+    "مشخصات، قیمت و وضعیت موجودی کالاها را در صفحه هر محصول بررسی کنید."
+  );
+}
+
+// دریافت توضیحات مناسب برای سئو
+function getDescription(category) {
+  return (
+    category.description?.trim() ||
+    getCategoryDescription(category.title)
+  );
+}
+
+// دریافت محصولات دسته فعلی و تمام زیر‌دسته‌های آن
+async function getProducts(categoryIds) {
   const products = await prisma.product.findMany({
     where: {
       ...PUBLISHED_PRODUCT_WHERE,
-      categoryId,
+      categoryId: {
+        in: categoryIds,
+      },
     },
     select: PUBLIC_CARD_SELECT,
     orderBy: {
@@ -59,20 +234,14 @@ async function getProducts(categoryId) {
   return products.map(toPublicCardProduct);
 }
 
-function getCategoryDescription(title) {
-  return (
-    `مشاهده و بررسی محصولات ${title} در فروشگاه اینترنتی برجک. ` +
-    "مشخصات، قیمت و وضعیت موجودی کالاها را در صفحه هر محصول بررسی کنید."
-  );
-}
-
+// متادیتای صفحه دسته‌بندی
 export async function generateMetadata({ params }) {
   const { slug: rawSlug } = await params;
   const slug = decodeSlug(rawSlug);
 
-  const category = await getCategory(slug);
+  const data = await getCategoryData(slug);
 
-  if (!category) {
+  if (!data) {
     return {
       title: "دسته‌بندی پیدا نشد",
       robots: {
@@ -82,12 +251,18 @@ export async function generateMetadata({ params }) {
     };
   }
 
-  const productCount = await getPublishedProductCount(category.id);
+  const {
+    category,
+    productCount,
+    childCategories,
+  } = data;
 
-  if (productCount === 0) {
+  const description = getDescription(category);
+
+  if (productCount === 0 && childCategories.length === 0) {
     return {
       title: category.title,
-      description: `در حال حاضر محصول منتشرشده‌ای در دسته ${category.title} وجود ندارد.`,
+      description,
       robots: {
         index: false,
         follow: true,
@@ -98,8 +273,6 @@ export async function generateMetadata({ params }) {
   const categoryUrl = absoluteUrl(
     `/category/${encodeURIComponent(category.slug)}`
   );
-
-  const description = getCategoryDescription(category.title);
 
   return {
     title: `خرید ${category.title}`,
@@ -127,41 +300,62 @@ export async function generateMetadata({ params }) {
   };
 }
 
+// صفحه دسته‌بندی
 export default async function CategoryPage({ params }) {
   const { slug: rawSlug } = await params;
   const slug = decodeSlug(rawSlug);
 
-  const category = await getCategory(slug);
+  const data = await getCategoryData(slug);
 
-  if (!category) {
+  if (!data) {
     notFound();
   }
 
-  const products = await getProducts(category.id);
+  const {
+    category,
+    categoryPath,
+    categoryIds,
+    childCategories,
+    productCount,
+  } = data;
+
+  const products = await getProducts(categoryIds);
 
   const categoryUrl = absoluteUrl(
     `/category/${encodeURIComponent(category.slug)}`
   );
 
+  // ساخت Breadcrumb برای سئو
+  const breadcrumbItems = [
+    {
+      "@type": "ListItem",
+      position: 1,
+      name: "خانه",
+      item: absoluteUrl("/"),
+    },
+    ...categoryPath.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 2,
+      name: item.title,
+      item: absoluteUrl(
+        `/category/${encodeURIComponent(item.slug)}`
+      ),
+    })),
+  ];
+
   const breadcrumbJsonLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
-
-    itemListElement: [
-      {
-        "@type": "ListItem",
-        position: 1,
-        name: "خانه",
-        item: absoluteUrl("/"),
-      },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: category.title,
-        item: categoryUrl,
-      },
-    ],
+    itemListElement: breadcrumbItems,
   };
+
+  // مسیر قابل نمایش در Breadcrumb
+  const breadcrumbUiItems = [
+    ...categoryPath.map((item) => ({
+      label: item.title,
+      href: `/category/${encodeURIComponent(item.slug)}`,
+    })),
+  ];
 
   return (
     <>
@@ -173,43 +367,101 @@ export default async function CategoryPage({ params }) {
       />
 
       <div className="container-page py-10">
-        <Breadcrumb
-          items={[
-            {
-              label: category.title,
-            },
-          ]}
-        />
 
+        {/* مسیر دسته‌بندی */}
+        <Breadcrumb items={breadcrumbUiItems} />
+
+        {/* عنوان و توضیحات */}
         <div className="mb-10">
           <h1 className="section-title">
             خرید {category.title}
           </h1>
 
           <p className="muted mt-3 max-w-3xl text-sm leading-8">
-            {getCategoryDescription(category.title)}
+            {getDescription(category)}
           </p>
 
           <p className="muted mt-3 text-sm">
-            {products.length} محصول
+            {productCount.toLocaleString("fa-IR")} محصول
           </p>
         </div>
 
+        {/* زیر‌دسته‌ها */}
+        {childCategories.length > 0 && (
+          <section className="mb-12">
+            <div className="mb-6">
+              <h2 className="text-lg font-bold text-[var(--color-text)]">
+                زیر‌دسته‌های {category.title}
+              </h2>
+
+              <p className="muted mt-2 text-sm">
+                برای مشاهده محصولات هر بخش، وارد زیر‌دسته موردنظر شو.
+              </p>
+            </div>
+
+            <div className="
+              grid grid-cols-2 gap-4
+              sm:grid-cols-3 md:grid-cols-4
+              lg:grid-cols-5 xl:grid-cols-6
+            ">
+              {childCategories.map((child) => (
+                <a
+                  key={child.id}
+                  href={`/category/${encodeURIComponent(child.slug)}`}
+                  className="
+                    card flex flex-col justify-center
+                    p-4 transition-all duration-300
+                    hover:-translate-y-1
+                    hover:border-[var(--color-accent)]
+                    hover:shadow-lg
+                  "
+                >
+                  <span className="
+                    text-sm font-semibold
+                    text-[var(--color-text)]
+                  ">
+                    {child.title}
+                  </span>
+
+                  <span className="muted mt-2 text-xs">
+                    {child.productCount.toLocaleString("fa-IR")} محصول
+                  </span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* محصولات */}
         {products.length === 0 ? (
           <div className="card py-16 text-center text-zinc-500">
-            محصولی برای این دسته وجود ندارد.
+            محصولی در این دسته وجود ندارد.
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-7 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-            {products.map((product, index) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                eager={index === 0}
-              />
-            ))}
-          </div>
+          <section>
+            <div className="mb-6">
+              <h2 className="text-lg font-bold text-[var(--color-text)]">
+                محصولات {category.title}
+              </h2>
+            </div>
+
+            <div className="
+              grid grid-cols-2 gap-7
+              sm:grid-cols-2 md:grid-cols-3
+              lg:grid-cols-3 xl:grid-cols-4
+              2xl:grid-cols-5
+            ">
+              {products.map((product, index) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  eager={index === 0}
+                />
+              ))}
+            </div>
+          </section>
         )}
+
       </div>
     </>
   );

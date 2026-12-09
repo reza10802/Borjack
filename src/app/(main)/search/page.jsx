@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo, useEffect, Suspense } from "react";
@@ -31,6 +30,91 @@ const initialPagination = {
     totalPages: 1,
     limit: 20,
 };
+
+// تبدیل آرایه تخت دسته‌بندی‌ها به گزینه‌های مرتب و سلسله‌مراتبی.
+// مقدار هر گزینه همچنان title است تا با قرارداد فعلی /api/products سازگار بماند.
+function buildCategoryOptions(categories) {
+    if (!Array.isArray(categories) || categories.length === 0) {
+        return [{ value: "همه", label: "همه" }];
+    }
+
+    const nodes = new Map(
+        categories.map((category) => [
+            category.id,
+            { ...category, children: [] },
+        ])
+    );
+
+    const roots = [];
+
+    for (const category of categories) {
+        const node = nodes.get(category.id);
+        const parent = category.parentId
+            ? nodes.get(category.parentId)
+            : null;
+
+        if (parent && parent.id !== node.id) {
+            parent.children.push(node);
+        } else {
+            roots.push(node);
+        }
+    }
+
+    const sortTree = (items) => {
+        items.sort((a, b) => {
+            const orderDifference =
+                (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+
+            return orderDifference || a.title.localeCompare(b.title, "fa");
+        });
+
+        for (const item of items) {
+            sortTree(item.children);
+        }
+    };
+
+    sortTree(roots);
+
+    const options = [{ value: "همه", label: "همه" }];
+    const visited = new Set();
+
+    const addOptions = (items, depth = 0, parentPath = []) => {
+        for (const category of items) {
+            // محافظت در برابر داده‌های دارای چرخه یا رابطه تکراری
+            if (visited.has(category.id)) continue;
+            visited.add(category.id);
+
+            const currentPath = [...parentPath, category.title];
+            const indentation = depth > 0 ? `${"　".repeat(depth)}↳ ` : "";
+
+            options.push({
+                value: category.title,
+                label: `${indentation}${category.title}`,
+                // برای استفاده‌های بعدی و جست‌وجوی راحت‌تر مسیر والد نیز نگه داشته می‌شود.
+                searchLabel: currentPath.join(" / "),
+            });
+
+            addOptions(category.children, depth + 1, currentPath);
+        }
+    };
+
+    addOptions(roots);
+
+    // دسته‌های یتیم یا داده‌های غیرمنتظره را نیز از دست نده.
+    for (const category of categories) {
+        if (!visited.has(category.id)) {
+            const node = nodes.get(category.id);
+            visited.add(category.id);
+            options.push({
+                value: node.title,
+                label: node.title,
+                searchLabel: node.title,
+            });
+        }
+    }
+
+    return options;
+}
 
 function SearchContentState({
     initialQuery,
@@ -77,17 +161,29 @@ function SearchContentState({
 
     const fromCategory = Boolean(initialCategory);
 
+    // Build hierarchical category select options.
+    const categoryOptions = useMemo(
+        () => buildCategoryOptions(categories),
+        [categories]
+    );
+
     // Load filter options
     useEffect(() => {
-        let active = true;
+        const controller = new AbortController();
 
         async function loadFilters() {
             try {
                 const [categoryResponse, brandResponse, tagResponse] =
                     await Promise.all([
-                        fetch("/api/categories"),
-                        fetch("/api/brands"),
-                        fetch("/api/tags"),
+                        fetch("/api/categories", {
+                            signal: controller.signal,
+                        }),
+                        fetch("/api/brands", {
+                            signal: controller.signal,
+                        }),
+                        fetch("/api/tags", {
+                            signal: controller.signal,
+                        }),
                     ]);
 
                 const [categoryData, brandData, tagData] =
@@ -95,57 +191,46 @@ function SearchContentState({
                         categoryResponse.ok
                             ? categoryResponse.json()
                             : Promise.resolve([]),
-
                         brandResponse.ok
                             ? brandResponse.json()
                             : Promise.resolve({ brands: [] }),
-
                         tagResponse.ok
                             ? tagResponse.json()
                             : Promise.resolve({ tags: [] }),
                     ]);
 
-                if (!active) return;
+                if (controller.signal.aborted) return;
 
-                setCategories([
-                    "همه",
-                    ...(Array.isArray(categoryData)
-                        ? categoryData.map((item) => item.title)
-                        : []),
-                ]);
-
-                setBrands([
-                    "همه",
-                    ...(Array.isArray(brandData?.brands)
-                        ? brandData.brands.map((item) => item.title)
-                        : []),
-                ]);
-
-                setTags([
-                    "همه",
-                    ...(Array.isArray(tagData?.tags)
-                        ? tagData.tags.map((item) => item.title)
-                        : []),
-                ]);
-            } catch (error) {
-                if (!active) return;
-
-                console.error(
-                    "Could not load search filters:",
-                    error
+                // API دسته‌بندی، آرایه تخت شامل parentId و sortOrder برمی‌گرداند.
+                setCategories(
+                    Array.isArray(categoryData) ? categoryData : []
                 );
 
-                setCategories(["همه"]);
-                setBrands(["همه"]);
-                setTags(["همه"]);
+                setBrands(
+                    Array.isArray(brandData?.brands)
+                        ? brandData.brands.map((item) => item.title)
+                        : []
+                );
+
+                setTags(
+                    Array.isArray(tagData?.tags)
+                        ? tagData.tags.map((item) => item.title)
+                        : []
+                );
+            } catch (error) {
+                if (error.name === "AbortError") return;
+
+                console.error("Could not load search filters:", error);
+
+                setCategories([]);
+                setBrands([]);
+                setTags([]);
             }
         }
 
         loadFilters();
 
-        return () => {
-            active = false;
-        };
+        return () => controller.abort();
     }, []);
 
     // Build API query
@@ -157,6 +242,7 @@ function SearchContentState({
         }
 
         if (selectedCategory !== "همه") {
+            // فعلاً عنوان دسته حفظ شده تا با API فعلی محصولات سازگار باشد.
             params.set("category", selectedCategory);
         }
 
@@ -174,7 +260,6 @@ function SearchContentState({
 
         if (priceFilter !== "all") {
             const [min, max] = priceFilter.split("-");
-
             params.set("minPrice", min);
             params.set("maxPrice", max);
         }
@@ -206,30 +291,28 @@ function SearchContentState({
     // Derive loading and results from the current request
     const isCurrentResult = result.requestKey === apiQuery;
 
-    const products = isCurrentResult
-        ? result.products
-        : [];
+    const products = isCurrentResult ? result.products : [];
 
     const pagination = isCurrentResult
         ? result.pagination
         : {
-            ...initialPagination,
-            currentPage: page,
-        };
+              ...initialPagination,
+              currentPage: page,
+          };
 
     const loading = !isCurrentResult;
 
     // Fetch matching products
     useEffect(() => {
         let active = true;
-
+        const controller = new AbortController();
         const delay = query.trim() ? 350 : 0;
 
         const timer = setTimeout(async () => {
             try {
-                const response = await fetch(
-                    `/api/products?${apiQuery}`
-                );
+                const response = await fetch(`/api/products?${apiQuery}`, {
+                    signal: controller.signal,
+                });
 
                 if (!response.ok) {
                     throw new Error(
@@ -238,25 +321,19 @@ function SearchContentState({
                 }
 
                 const data = await response.json();
-
                 if (!active) return;
 
                 setResult({
                     requestKey: apiQuery,
-
                     products: Array.isArray(data.products)
                         ? data.products
                         : [],
-
                     pagination: data.pagination || initialPagination,
                 });
             } catch (error) {
-                if (!active) return;
+                if (!active || error.name === "AbortError") return;
 
-                console.error(
-                    "Could not load products:",
-                    error
-                );
+                console.error("Could not load products:", error);
 
                 setResult({
                     requestKey: apiQuery,
@@ -269,6 +346,7 @@ function SearchContentState({
         return () => {
             active = false;
             clearTimeout(timer);
+            controller.abort();
         };
     }, [apiQuery, query]);
 
@@ -302,10 +380,7 @@ function SearchContentState({
                     value={selectedCategory}
                     instanceId={`${scope}-category-select`}
                     onChange={updateFilter(setSelectedCategory)}
-                    options={categories.map((category) => ({
-                        value: category,
-                        label: category,
-                    }))}
+                    options={categoryOptions}
                 />
             </div>
 
@@ -318,10 +393,13 @@ function SearchContentState({
                     value={selectedBrand}
                     instanceId={`${scope}-brand-select`}
                     onChange={updateFilter(setSelectedBrand)}
-                    options={brands.map((brand) => ({
-                        value: brand,
-                        label: brand,
-                    }))}
+                    options={[
+                        { value: "همه", label: "همه" },
+                        ...brands.map((brand) => ({
+                            value: brand,
+                            label: brand,
+                        })),
+                    ]}
                 />
             </div>
 
@@ -334,10 +412,13 @@ function SearchContentState({
                     value={selectedTag}
                     instanceId={`${scope}-tag-select`}
                     onChange={updateFilter(setSelectedTag)}
-                    options={tags.map((tag) => ({
-                        value: tag,
-                        label: tag,
-                    }))}
+                    options={[
+                        { value: "همه", label: "همه" },
+                        ...tags.map((tag) => ({
+                            value: tag,
+                            label: tag,
+                        })),
+                    ]}
                 />
             </div>
 
@@ -388,7 +469,6 @@ function SearchContentState({
                             </svg>
                         )}
                     </span>
-
                     فقط تخفیف‌دار
                 </button>
 
@@ -425,7 +505,6 @@ function SearchContentState({
                             </svg>
                         )}
                     </span>
-
                     فقط موجود
                 </button>
             </div>
@@ -444,13 +523,9 @@ function SearchContentState({
         selectedCategory !== "همه" ? selectedCategory : null,
         selectedBrand !== "همه" ? selectedBrand : null,
         selectedTag !== "همه" ? selectedTag : null,
-
         priceFilter !== "all"
-            ? priceOptions.find(
-                (option) => option.value === priceFilter
-            )?.label
+            ? priceOptions.find((option) => option.value === priceFilter)?.label
             : null,
-
         onlyDiscount ? "تخفیف‌دار" : null,
         onlyInStock ? "موجود" : null,
     ].filter(Boolean);
@@ -460,10 +535,7 @@ function SearchContentState({
             {fromCategory && <BackButton />}
 
             <div className="mb-6 sm:mb-8">
-                <h1 className="section-title">
-                    جستجوی محصولات
-                </h1>
-
+                <h1 className="section-title">جستجوی محصولات</h1>
                 <p className="muted mt-2 text-sm">
                     محصول مورد نظر خود را پیدا کنید
                 </p>
@@ -471,10 +543,7 @@ function SearchContentState({
 
             {/* Search field */}
             <div className="relative mb-6">
-                <label
-                    htmlFor="product-search"
-                    className="sr-only"
-                >
+                <label htmlFor="product-search" className="sr-only">
                     جستجو در محصولات
                 </label>
 
@@ -535,7 +604,7 @@ function SearchContentState({
                             <span className="muted shrink-0 text-sm">
                                 {loading
                                     ? "در حال جستجو..."
-                                    : `${products.length} محصول`}
+                                    : `${pagination.total ?? products.length} محصول`}
                             </span>
 
                             <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
@@ -561,10 +630,7 @@ function SearchContentState({
                                             d="M3 4h18M7 8h10M11 12h4"
                                         />
                                     </svg>
-
-                                    {showFilters
-                                        ? "بستن فیلتر"
-                                        : "فیلتر"}
+                                    {showFilters ? "بستن فیلتر" : "فیلتر"}
                                 </button>
 
                                 <div className="min-w-0 w-full sm:w-44">
@@ -618,17 +684,12 @@ function SearchContentState({
                         </div>
                     ) : products.length === 0 ? (
                         <div className="card px-4 py-16 text-center sm:py-20">
-                            <p
-                                className="mb-3 text-4xl"
-                                aria-hidden="true"
-                            >
+                            <p className="mb-3 text-4xl" aria-hidden="true">
                                 🔍
                             </p>
-
                             <p className="muted text-sm">
                                 محصولی با این مشخصات پیدا نشد
                             </p>
-
                             <button
                                 type="button"
                                 onClick={resetFilters}

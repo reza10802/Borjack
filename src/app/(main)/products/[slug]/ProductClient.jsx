@@ -313,20 +313,31 @@ export default function ProductPage({ product }) {
                 <BackButton />
                 <Breadcrumb
                     items={[
-                        ...(product.category?.title
-                            ? [{
-                                label: product.category.title,
-                                ...(product.category.slug
-                                    ? { href: `/category/${product.category.slug}` }
+                        ...(
+                            Array.isArray(product.categoryPath) &&
+                                product.categoryPath.length > 0
+                                ? product.categoryPath
+                                : product.category?.title
+                                    ? [product.category]
+                                    : []
+                        )
+                            .filter((category) => category?.title)
+                            .map((category) => ({
+                                label: category.title,
+                                ...(category.slug
+                                    ? {
+                                        href: `/category/${encodeURIComponent(category.slug)}`,
+                                    }
                                     : {}),
-                            }]
-                            : []),
+                            })),
 
                         ...(product.brand?.title
                             ? [{
                                 label: product.brand.title,
                                 ...(product.brand.slug
-                                    ? { href: `/brand/${product.brand.slug}` }
+                                    ? {
+                                        href: `/brand/${encodeURIComponent(product.brand.slug)}`,
+                                    }
                                     : {}),
                             }]
                             : []),

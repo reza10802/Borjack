@@ -1,3 +1,4 @@
+
 import { cache } from "react";
 import { notFound } from "next/navigation";
 
@@ -168,6 +169,7 @@ function createProductJsonLd(product, productUrl) {
   return productData;
 }
 
+// ساخت Breadcrumb کامل محصول
 function createBreadcrumbJsonLd(product, productUrl) {
   const breadcrumbItems = [
     {
@@ -178,22 +180,37 @@ function createBreadcrumbJsonLd(product, productUrl) {
     },
   ];
 
-  if (
-    product.category?.title &&
-    product.category?.slug
-  ) {
+  // مسیر دسته‌بندی از API دریافت می‌شود.
+  // ترتیب آن باید از دسته اصلی به زیر‌دسته باشد.
+  const categoryPath = Array.isArray(product.categoryPath)
+    ? product.categoryPath.filter(
+        (category) =>
+          category &&
+          typeof category.title === "string" &&
+          typeof category.slug === "string"
+      )
+    : [];
+
+  // سازگاری با پاسخ‌های قدیمی API
+  const categories =
+    categoryPath.length > 0
+      ? categoryPath
+      : product.category?.title && product.category?.slug
+        ? [product.category]
+        : [];
+
+  categories.forEach((category) => {
     breadcrumbItems.push({
       "@type": "ListItem",
       position: breadcrumbItems.length + 1,
-      name: product.category.title,
+      name: category.title,
       item: absoluteUrl(
-        `/category/${encodeURIComponent(
-          product.category.slug
-        )}`
+        `/category/${encodeURIComponent(category.slug)}`
       ),
     });
-  }
+  });
 
+  // محصول آخرین مرحله مسیر است.
   breadcrumbItems.push({
     "@type": "ListItem",
     position: breadcrumbItems.length + 1,

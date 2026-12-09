@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -9,6 +8,12 @@ import SearchBar from "./SearchBar";
 import CartIcon from "./CartIcon";
 import ThemeToggle from "./ThemeToggle";
 import { useAuth } from "@/context/AuthContext";
+import {
+    DynamicIcon,
+    dynamicIconImports,
+} from "lucide-react/dynamic";
+
+const validIconNames = new Set(Object.keys(dynamicIconImports));
 
 const staticNavLinks = [
     { label: "خانه", href: "/" },
@@ -18,6 +23,111 @@ const staticNavLinks = [
 
 function getCategoryHref(category) {
     return `/category/${encodeURIComponent(category.slug)}`;
+}
+
+function normalizeIconName(value) {
+    if (typeof value !== "string" || !value.trim()) {
+        return "shapes";
+    }
+
+    const normalized = value
+        .trim()
+        .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+        .replace(/[_\s]+/g, "-")
+        .toLowerCase();
+
+    return validIconNames.has(normalized) ? normalized : "shapes";
+}
+
+function CategoryIcon({ category, className = "h-5 w-5" }) {
+    return (
+        <DynamicIcon
+            name={normalizeIconName(category?.icon)}
+            size={20}
+            strokeWidth={1.8}
+            aria-hidden="true"
+            className={className}
+        />
+    );
+}
+
+// API categories are expected as a flat list with parentId.
+// The tree is built once per render and sorted at every level.
+function buildCategoryTree(categories) {
+    if (!Array.isArray(categories) || categories.length === 0) {
+        return [];
+    }
+
+    const nodes = new Map();
+
+    for (const category of categories) {
+        if (!category || category.id == null || !category.slug) continue;
+
+        nodes.set(category.id, {
+            ...category,
+            children: [],
+        });
+    }
+
+    const roots = [];
+
+    function wouldCreateCycle(nodeId, potentialParent) {
+        let current = potentialParent;
+        const visited = new Set();
+
+        while (current) {
+            if (current.id === nodeId || visited.has(current.id)) {
+                return true;
+            }
+
+            visited.add(current.id);
+            current = current.parentId != null
+                ? nodes.get(current.parentId)
+                : null;
+        }
+
+        return false;
+    }
+
+    for (const category of categories) {
+        if (!category || !nodes.has(category.id)) continue;
+
+        const node = nodes.get(category.id);
+        const parent = category.parentId != null
+            ? nodes.get(category.parentId)
+            : null;
+
+        if (
+            parent &&
+            parent.id !== node.id &&
+            !wouldCreateCycle(node.id, parent)
+        ) {
+            parent.children.push(node);
+        } else {
+            // Missing parents and malformed cyclic relations become roots.
+            roots.push(node);
+        }
+    }
+
+    function sortTree(items) {
+        items.sort((a, b) => {
+            const orderDifference =
+                (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0);
+
+            return orderDifference || String(a.title || "").localeCompare(
+                String(b.title || ""),
+                "fa"
+            );
+        });
+
+        for (const item of items) {
+            sortTree(item.children);
+        }
+    }
+
+    sortTree(roots);
+
+    return roots;
 }
 
 function ChevronDown({ className = "" }) {
@@ -106,6 +216,56 @@ function CategoryGridIcon({ className = "" }) {
     );
 }
 
+// Displays descendants recursively for both desktop and mobile navigation.
+function CategoryTreeLinks({
+    categories,
+    onNavigate,
+    depth = 0,
+    compact = false,
+}) {
+    if (!Array.isArray(categories) || categories.length === 0) {
+        return null;
+    }
+
+    return (
+        <ul
+            className={
+                depth === 0
+                    ? compact
+                        ? "mt-2 space-y-1 border-t border-[var(--color-border)] pt-2"
+                        : "mt-3 space-y-1 border-t border-[var(--color-border)] pt-3"
+                    : "mr-3 mt-1 space-y-1 border-r border-[var(--color-border)] pr-3"
+            }
+        >
+            {categories.map((category) => (
+                <li key={category.id}>
+                    <Link
+                        href={getCategoryHref(category)}
+                        onClick={onNavigate}
+                        className={
+                            compact
+                                ? "group flex min-h-9 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs text-[var(--color-text-muted)] transition hover:bg-[var(--color-surface-2)] hover:text-[var(--color-accent)]"
+                                : "group flex min-h-9 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm text-[var(--color-text-muted)] transition hover:bg-[var(--color-surface-2)] hover:text-[var(--color-accent)]"
+                        }
+                    >
+                        <span className="min-w-0">{category.title}</span>
+                        <ArrowLeft className="h-3.5 w-3.5 shrink-0 opacity-40 transition group-hover:opacity-100" />
+                    </Link>
+
+                    {category.children?.length > 0 && (
+                        <CategoryTreeLinks
+                            categories={category.children}
+                            onNavigate={onNavigate}
+                            depth={depth + 1}
+                            compact={compact}
+                        />
+                    )}
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 export default function Header() {
     const [menuOpen, setMenuOpen] = useState(false);
     const [megaMenuOpen, setMegaMenuOpen] = useState(false);
@@ -116,7 +276,9 @@ export default function Header() {
 
     const { user } = useAuth();
 
-    // Load public categories.
+    const categoryTree = buildCategoryTree(categories);
+
+    // Load public, active categories from the shared categories API.
     useEffect(() => {
         const controller = new AbortController();
 
@@ -124,6 +286,7 @@ export default function Header() {
             try {
                 const response = await fetch("/api/categories", {
                     signal: controller.signal,
+                    cache: "no-store",
                 });
 
                 if (!response.ok) {
@@ -133,17 +296,19 @@ export default function Header() {
                 }
 
                 const data = await response.json();
+                const receivedCategories = Array.isArray(data)
+                    ? data
+                    : Array.isArray(data?.categories)
+                        ? data.categories
+                        : [];
 
-                setCategories(
-                    Array.isArray(data) ? data : []
-                );
+                setCategories(receivedCategories);
             } catch (error) {
                 if (error.name !== "AbortError") {
                     console.error(
                         "Could not load header categories:",
                         error
                     );
-
                     setCategories([]);
                 }
             } finally {
@@ -175,7 +340,6 @@ export default function Header() {
         };
     }, [megaMenuOpen]);
 
-    // Close all navigation panels.
     const closeNavigation = () => {
         setMenuOpen(false);
         setMegaMenuOpen(false);
@@ -186,10 +350,8 @@ export default function Header() {
 
     return (
         <header className="sticky top-0 z-50 border-b border-zinc-200/70 bg-white/95 shadow-sm backdrop-blur-xl dark:border-zinc-700/60 dark:bg-[#1E2640]/95">
-
             {/* Top row: brand, search, account and cart */}
             <div className="container-page flex h-16 items-center justify-between gap-3 sm:gap-5 lg:h-20 lg:gap-6">
-
                 <Link
                     href="/"
                     onClick={closeNavigation}
@@ -308,20 +470,13 @@ export default function Header() {
                 className="relative hidden border-t border-zinc-200/70 dark:border-zinc-800 md:block"
                 onMouseLeave={() => setMegaMenuOpen(false)}
                 onBlur={(event) => {
-                    if (
-                        !event.currentTarget.contains(
-                            event.relatedTarget
-                        )
-                    ) {
+                    if (!event.currentTarget.contains(event.relatedTarget)) {
                         setMegaMenuOpen(false);
                     }
                 }}
             >
                 <div className="container-page">
-                    <nav
-                        aria-label="منوی اصلی"
-                        className="flex items-center gap-1"
-                    >
+                    <nav aria-label="منوی اصلی" className="flex items-center gap-1">
                         <Link
                             href="/"
                             onClick={closeNavigation}
@@ -354,9 +509,7 @@ export default function Header() {
 
                             <span
                                 className={`absolute inset-x-4 bottom-0 h-0.5 origin-center rounded-full bg-[var(--color-accent)] transition-transform duration-200 ${
-                                    megaMenuOpen
-                                        ? "scale-x-100"
-                                        : "scale-x-0"
+                                    megaMenuOpen ? "scale-x-100" : "scale-x-0"
                                 }`}
                             />
                         </button>
@@ -382,7 +535,6 @@ export default function Header() {
                     >
                         <div className="container-page py-5 sm:py-7">
                             <div className="grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-7">
-
                                 {/* Intro and all-products action */}
                                 <aside className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-[#1e2640] p-5 text-white sm:p-6">
                                     <div className="pointer-events-none absolute -left-12 -top-12 h-40 w-40 rounded-full bg-[var(--color-accent)]/20 blur-3xl" />
@@ -415,59 +567,64 @@ export default function Header() {
                                     </Link>
                                 </aside>
 
-                                {/* Categories */}
+                                {/* Hierarchical categories */}
                                 <section className="min-w-0">
                                     <div className="mb-4 flex items-center justify-between gap-3">
                                         <div>
                                             <h2 className="text-base font-extrabold text-[var(--color-text)] sm:text-lg">
                                                 دسته‌بندی محصولات
                                             </h2>
-
                                             <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                                                یک دسته را برای دیدن محصولات انتخاب کن
+                                                دسته اصلی یا یکی از زیر‌دسته‌ها را انتخاب کن
                                             </p>
                                         </div>
 
-                                        {!categoriesLoading &&
-                                            categories.length > 0 && (
-                                                <span className="shrink-0 rounded-full bg-[var(--color-surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
-                                                    {categories.length} دسته
-                                                </span>
-                                            )}
+                                        {!categoriesLoading && categories.length > 0 && (
+                                            <span className="shrink-0 rounded-full bg-[var(--color-surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
+                                                {categories.length} دسته
+                                            </span>
+                                        )}
                                     </div>
 
                                     {categoriesLoading ? (
                                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                                            {Array.from({ length: 6 }).map(
-                                                (_, index) => (
-                                                    <div
-                                                        key={index}
-                                                        className="h-[74px] animate-pulse rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-2)]"
-                                                    />
-                                                )
-                                            )}
+                                            {Array.from({ length: 6 }).map((_, index) => (
+                                                <div
+                                                    key={index}
+                                                    className="h-[74px] animate-pulse rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-2)]"
+                                                />
+                                            ))}
                                         </div>
-                                    ) : categories.length > 0 ? (
-                                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                                            {categories.map((category) => (
-                                                <Link
+                                    ) : categoryTree.length > 0 ? (
+                                        <div className="grid max-h-[min(65vh,560px)] grid-cols-1 gap-3 overflow-y-auto pl-1 sm:grid-cols-2 xl:grid-cols-3">
+                                            {categoryTree.map((category) => (
+                                                <article
                                                     key={category.id}
-                                                    href={getCategoryHref(category)}
-                                                    onClick={closeNavigation}
-                                                    className="group flex min-h-[74px] items-center justify-between gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-3 transition duration-200 hover:-translate-y-0.5 hover:border-[var(--color-accent)] hover:bg-[var(--color-surface-2)] hover:shadow-md sm:px-4"
+                                                    className="min-w-0 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 transition hover:border-[var(--color-accent)] hover:shadow-md"
                                                 >
-                                                    <span className="flex min-w-0 items-center gap-2.5">
+                                                    <Link
+                                                        href={getCategoryHref(category)}
+                                                        onClick={closeNavigation}
+                                                        className="group flex min-h-11 items-center gap-2.5 rounded-xl px-1 py-1"
+                                                    >
                                                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-surface-2)] text-[var(--color-primary)] transition group-hover:bg-[var(--color-accent)] group-hover:text-white dark:text-[var(--color-accent-light)]">
-                                                            <CategoryGridIcon className="h-[18px] w-[18px]" />
+                                                            <CategoryIcon
+                                                                category={category}
+                                                                className="h-[19px] w-[19px]"
+                                                            />
                                                         </span>
-
-                                                        <span className="line-clamp-2 text-sm font-bold leading-6 text-[var(--color-text)]">
+                                                        <span className="min-w-0 flex-1 text-sm font-extrabold leading-6 text-[var(--color-text)] transition group-hover:text-[var(--color-accent)]">
                                                             {category.title}
                                                         </span>
-                                                    </span>
+                                                        <ArrowLeft className="h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition group-hover:-translate-x-1 group-hover:text-[var(--color-accent)]" />
+                                                    </Link>
 
-                                                    <ArrowLeft className="h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition group-hover:-translate-x-1 group-hover:text-[var(--color-accent)]" />
-                                                </Link>
+                                                    <CategoryTreeLinks
+                                                        categories={category.children}
+                                                        onNavigate={closeNavigation}
+                                                        compact
+                                                    />
+                                                </article>
                                             ))}
                                         </div>
                                     ) : (
@@ -475,7 +632,6 @@ export default function Header() {
                                             <p className="text-sm text-[var(--color-text-muted)]">
                                                 در حال حاضر دسته‌بندی‌ای برای نمایش وجود ندارد.
                                             </p>
-
                                             <Link
                                                 href="/search"
                                                 onClick={closeNavigation}
@@ -502,10 +658,7 @@ export default function Header() {
                         <SearchBar />
                     </div>
 
-                    <nav
-                        aria-label="منوی موبایل"
-                        className="flex flex-col"
-                    >
+                    <nav aria-label="منوی موبایل" className="flex flex-col">
                         <Link
                             href="/"
                             onClick={closeMobileMenu}
@@ -525,46 +678,59 @@ export default function Header() {
                         <div className="border-b border-zinc-100 dark:border-zinc-800">
                             <button
                                 type="button"
-                                onClick={() =>
-                                    setMobileCategoriesOpen(
-                                        (current) => !current
-                                    )
-                                }
+                                onClick={() => setMobileCategoriesOpen((current) => !current)}
                                 aria-expanded={mobileCategoriesOpen}
+                                aria-controls="mobile-category-tree"
                                 className="flex w-full items-center justify-between gap-3 py-3 text-right text-sm font-bold text-zinc-700 transition hover:text-[var(--color-accent)] dark:text-zinc-200"
                             >
-                                <span>
-                                    دسته‌بندی محصولات
-                                </span>
-
+                                <span>دسته‌بندی محصولات</span>
                                 <ChevronDown
                                     className={`h-4 w-4 transition-transform duration-200 ${
-                                        mobileCategoriesOpen
-                                            ? "rotate-180"
-                                            : ""
+                                        mobileCategoriesOpen ? "rotate-180" : ""
                                     }`}
                                 />
                             </button>
 
                             {mobileCategoriesOpen && (
-                                <div className="mb-3 grid grid-cols-2 gap-2 rounded-2xl p-2">
+                                <div
+                                    id="mobile-category-tree"
+                                    className="mb-3 rounded-2xl bg-[var(--color-surface-2)] p-2"
+                                >
                                     {categoriesLoading ? (
-                                        <p className="col-span-2 px-2 py-3 text-xs text-[var(--color-text-muted)]">
+                                        <p className="px-2 py-3 text-xs text-[var(--color-text-muted)]">
                                             در حال دریافت دسته‌بندی‌ها...
                                         </p>
-                                    ) : categories.length > 0 ? (
-                                        categories.map((category) => (
-                                            <Link
-                                                key={category.id}
-                                                href={getCategoryHref(category)}
-                                                onClick={closeMobileMenu}
-                                                className="rounded-xl bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] transition hover:text-[var(--color-accent)]"
-                                            >
-                                                {category.title}
-                                            </Link>
-                                        ))
+                                    ) : categoryTree.length > 0 ? (
+                                        <ul className="space-y-2">
+                                            {categoryTree.map((category) => (
+                                                <li
+                                                    key={category.id}
+                                                    className="rounded-xl bg-[var(--color-surface)] p-2"
+                                                >
+                                                    <Link
+                                                        href={getCategoryHref(category)}
+                                                        onClick={closeMobileMenu}
+                                                        className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-bold text-[var(--color-text)] transition hover:text-[var(--color-accent)]"
+                                                    >
+                                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-surface-2)] text-[var(--color-accent)]">
+                                                            <CategoryIcon
+                                                                category={category}
+                                                                className="h-[18px] w-[18px]"
+                                                            />
+                                                        </span>
+                                                        <span>{category.title}</span>
+                                                    </Link>
+
+                                                    <CategoryTreeLinks
+                                                        categories={category.children}
+                                                        onNavigate={closeMobileMenu}
+                                                        compact
+                                                    />
+                                                </li>
+                                            ))}
+                                        </ul>
                                     ) : (
-                                        <p className="col-span-2 px-2 py-3 text-xs text-[var(--color-text-muted)]">
+                                        <p className="px-2 py-3 text-xs text-[var(--color-text-muted)]">
                                             دسته‌بندی‌ای برای نمایش وجود ندارد.
                                         </p>
                                     )}

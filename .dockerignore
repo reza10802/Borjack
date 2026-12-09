@@ -21,3 +21,8 @@ src/generated/prisma
 *.log
 *.pem
 *.keystore
+
+# Never include test seed files in production images
+prisma/seed.js
+prisma/seed/
+/local-only/

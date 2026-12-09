@@ -148,12 +148,15 @@ export function UIProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    // گرفتن snapshot از Map برای استفاده امن در cleanup
+    const timers = toastTimers.current;
+
     return () => {
-      toastTimers.current.forEach((timer) => {
+      timers.forEach((timer) => {
         window.clearTimeout(timer);
       });
 
-      toastTimers.current.clear();
+      timers.clear();
 
       const pendingDialog = dialogRef.current;
 

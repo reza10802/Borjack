@@ -3,6 +3,10 @@
 # 1. Base: محیط پایه
 FROM node:22-bookworm-slim AS base
 
+# آدرس پیش‌فرض برای محیط محلی
+ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
+ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
+
 RUN apt-get update -y \
     && apt-get install -y --no-install-recommends openssl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
@@ -27,7 +31,6 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 ENV DATABASE_URL="postgresql://build:build@localhost:5432/build"
-ENV NEXT_PUBLIC_SITE_URL="http://localhost:3000"
 ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN npx prisma generate
