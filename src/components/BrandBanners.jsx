@@ -157,13 +157,13 @@ export default function BrandBanners() {
         {banners.map((banner, index) => (
           <SwiperSlide key={banner.id} className="h-auto">
             <article
-              className="
-                group relative isolate min-h-[218px] overflow-hidden
-                rounded-[26px] border border-[var(--color-border)]
-                bg-[var(--color-surface-2)] shadow-sm
-                transition duration-300 hover:-translate-y-0.5
-                hover:shadow-lg sm:min-h-[250px] lg:min-h-[270px]
-              "
+              className={[
+                "group relative isolate min-h-[218px] overflow-hidden",
+                "rounded-[26px] border border-[var(--color-border)]",
+                "bg-[var(--color-surface-2)] shadow-sm",
+                "transition duration-300 hover:-translate-y-0.5",
+                "hover:shadow-lg sm:min-h-[250px] lg:min-h-[270px]",
+              ].join(" ")}
             >
               <Image
                 src={banner.image}
