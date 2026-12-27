@@ -206,7 +206,7 @@ function InvoiceFulfillments({ order }) {
                         فاکتورهای چاپی سفارش
                     </h3>
 
-                    <p className="mt-1 text-xs muted">
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">
                         مشتری درخواست فاکتور چاپی داده است.
                         هر مرسوله فاکتور اختصاصی خودش را دارد.
                     </p>
@@ -389,7 +389,7 @@ function OrderRow({
                                                             </div>
                                                         )}
                                                     {item.variantSkuAtPurchase && (
-                                                        <div className="mt-1 text-[10px] muted" dir="ltr">
+                                                        <div className="mt-1 text-[10px] text-[var(--color-text-muted)]" dir="ltr">
                                                             SKU: {item.variantSkuAtPurchase}
                                                         </div>
                                                     )}
