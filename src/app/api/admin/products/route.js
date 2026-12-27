@@ -114,6 +114,7 @@ export async function GET(req) {
         },
         images: true,
         specs: true,
+        variants: { orderBy: [{ isDefault: "desc" }, { id: "asc" }] },
         supplier: {
           select: {
             id: true,
