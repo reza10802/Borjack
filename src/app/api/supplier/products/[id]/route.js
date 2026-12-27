@@ -142,6 +142,7 @@ export async function PATCH(req, { params }) {
     );
 
     const hasStock = has(body, "stock");
+    const hasPricingChange = has(body, "basePrice") || has(body, "discount");
 
     if (!isFullEdit && !hasStock) {
       return badRequest("هیچ اطلاعاتی برای ویرایش ارسال نشده است");
@@ -216,14 +217,9 @@ export async function PATCH(req, { params }) {
           discount: finalDiscount,
         });
       } catch (error) {
-        if (error instanceof ProductVariantInputError) {
-      return badRequest(error.message, error.status);
-    }
-
-    if (error instanceof PricingError) {
+        if (error instanceof PricingError) {
           return badRequest(error.message);
         }
-
         throw error;
       }
 
@@ -394,6 +390,43 @@ export async function PATCH(req, { params }) {
           where: { id },
           select: PRODUCT_DETAIL_SELECT,
         });
+      } else if (activeSelectableVariantCount === 0 && (hasStock || isFullEdit)) {
+        // Simple products still have one internal default variant. Keep it aligned
+        // when legacy quick-edit endpoints update Product directly.
+        const defaultData = {
+          basePrice: product.basePrice,
+          commissionPercent: product.commissionPercent,
+          price: product.price,
+          originalPrice: product.originalPrice,
+          discount: product.discount,
+          stock: product.stock,
+          isDefault: true,
+          isActive: true,
+          options: {},
+        };
+        const defaultVariant = await tx.productVariant.findUnique({
+          where: { productId_optionKey: { productId: id, optionKey: "__DEFAULT__" } },
+          select: { id: true },
+        });
+        if (defaultVariant) {
+          await tx.productVariant.update({
+            where: { id: defaultVariant.id },
+            data: defaultData,
+          });
+        } else {
+          await tx.productVariant.create({
+            data: {
+              productId: id,
+              optionKey: "__DEFAULT__",
+              ...defaultData,
+              reservedStock: product.reservedStock,
+            },
+          });
+        }
+        product = await tx.product.findUnique({
+          where: { id },
+          select: PRODUCT_DETAIL_SELECT,
+        });
       }
 
       return {
@@ -465,6 +498,10 @@ export async function PATCH(req, { params }) {
       message: error?.message,
       code: error?.code,
     });
+
+    if (error instanceof ProductVariantInputError) {
+      return badRequest(error.message, error.status);
+    }
 
     if (error instanceof PricingError) {
       return badRequest(error.message);
