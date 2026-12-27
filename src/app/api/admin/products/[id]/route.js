@@ -634,8 +634,12 @@ export async function PATCH(req, { params }) {
         return { type: "VARIANT_STOCK_MANAGED" };
       }
 
-      if (hasStock && activeSelectableVariantCount > 0) {
-        // Variant-specific inventory is derived from the submitted combinations.
+      if (
+        hasStock &&
+        activeSelectableVariantCount > 0 &&
+        body.variants?.enabled === true
+      ) {
+        // When variants stay enabled, stock is derived from their combinations.
         delete updateData.stock;
       }
 
