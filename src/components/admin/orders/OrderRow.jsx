@@ -380,6 +380,19 @@ function OrderRow({
                                                     <div className="font-medium">
                                                         {item.product?.title || "محصول"}
                                                     </div>
+                                                    {item.variantOptionsAtPurchase &&
+                                                        Object.keys(item.variantOptionsAtPurchase).length > 0 && (
+                                                            <div className="mt-1 text-xs muted">
+                                                                {Object.entries(item.variantOptionsAtPurchase)
+                                                                    .map(([name, value]) => name + ": " + value)
+                                                                    .join(" / ")}
+                                                            </div>
+                                                        )}
+                                                    {item.variantSkuAtPurchase && (
+                                                        <div className="mt-1 text-[10px] muted" dir="ltr">
+                                                            SKU: {item.variantSkuAtPurchase}
+                                                        </div>
+                                                    )}
 
                                                     <div className="text-xs muted mt-1">
                                                         تعداد:{" "}
