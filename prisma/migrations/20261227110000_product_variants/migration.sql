@@ -57,9 +57,7 @@ ALTER TABLE "ProductVariant"
   ADD CONSTRAINT "ProductVariant_stock_nonnegative_check"
   CHECK ("stock" >= 0),
   ADD CONSTRAINT "ProductVariant_reserved_nonnegative_check"
-  CHECK ("reservedStock" >= 0 AND "reservedStock" <= "stock"),
-  ADD CONSTRAINT "ProductVariant_price_positive_check"
-  CHECK ("price" > 0 AND "originalPrice" >= "price");
+  CHECK ("reservedStock" >= 0 AND "reservedStock" <= "stock");
 ALTER TABLE "ProductVariant" ADD CONSTRAINT "ProductVariant_productId_fkey"
   FOREIGN KEY ("productId") REFERENCES "Product"("id")
   ON DELETE CASCADE ON UPDATE CASCADE;
