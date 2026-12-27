@@ -23,6 +23,7 @@ const PRODUCT_DETAIL_SELECT = {
   description: true,
   images: true,
   specs: true,
+  variants: { orderBy: [{ isDefault: "desc" }, { id: "asc" }] },
 };
 
 // GET: جزئیات محصول متعلق به تأمین‌کننده جاری
