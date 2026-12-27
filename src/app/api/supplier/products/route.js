@@ -386,7 +386,7 @@ export async function POST(req) {
             },
           },
         });
-      };
+      }
 
       return {
         type: "CREATED",
