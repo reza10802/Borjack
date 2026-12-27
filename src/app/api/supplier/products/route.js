@@ -7,6 +7,11 @@ import {
   calculateProductPricing,
   PricingError,
 } from "@/lib/pricing";
+import {
+  normalizeVariantPayload,
+  syncProductVariants,
+  ProductVariantInputError,
+} from "@/lib/product-variants";
 
 function toInt(value, fallback, min, max) {
   const normalized = String(value ?? "").trim();
@@ -302,7 +307,7 @@ export async function POST(req) {
         slug = `${baseSlug}-${suffix++}`;
       }
 
-      const product = await tx.product.create({
+      let product = await tx.product.create({
         data: {
           title: title.trim(),
           slug,
@@ -328,9 +333,7 @@ export async function POST(req) {
           reviewNote: null,
 
           images: {
-            create: gallery.map((url) => ({
-              url: url.trim(),
-            })),
+            create: gallery.map((url) => ({ url: url.trim() })),
           },
 
           specs: {
@@ -345,6 +348,28 @@ export async function POST(req) {
           specs: true,
         },
       });
+
+      if (Object.hasOwn(body, "variants")) {
+        const normalizedVariants = normalizeVariantPayload(
+          body.variants,
+          product
+        );
+        await syncProductVariants(tx, product.id, normalizedVariants);
+
+        product = await tx.product.findUnique({
+          where: { id: product.id },
+          select: {
+            ...PRODUCT_LIST_SELECT,
+            categoryId: true,
+            description: true,
+            images: true,
+            specs: true,
+            variants: {
+              orderBy: [{ isDefault: "desc" }, { id: "asc" }],
+            },
+          },
+        });
+      };
 
       return {
         type: "CREATED",
@@ -389,6 +414,10 @@ export async function POST(req) {
       message: error?.message,
       code: error?.code,
     });
+
+    if (error instanceof ProductVariantInputError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
 
     if (error?.code === "P2002") {
       return NextResponse.json(
