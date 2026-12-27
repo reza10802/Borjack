@@ -1414,8 +1414,11 @@ export default function AdminProductsPage() {
     const requestedDiscount =
       form.discount === "" ? NaN : Number(form.discount);
 
-    const requestedStock =
-      form.stock === "" ? NaN : Number(form.stock);
+    const requestedStock = form.variants?.enabled
+      ? (form.variants.items || [])
+          .filter((item) => item.isActive !== false)
+          .reduce((sum, item) => sum + Number(item.stock || 0), 0)
+      : form.stock === "" ? NaN : Number(form.stock);
 
     const reservedStock = getSafeInteger(
       editingProduct?.reservedStock,
@@ -2255,7 +2258,11 @@ export default function AdminProductsPage() {
                     step="1"
                     required
                     inputMode="numeric"
-                    value={form.stock}
+                    disabled={form.variants?.enabled === true}
+                    value={form.variants?.enabled
+                      ? (form.variants.items || []).filter((item) => item.isActive !== false)
+                          .reduce((sum, item) => sum + Number(item.stock || 0), 0)
+                      : form.stock}
                     onChange={(event) =>
                       setForm((prev) => ({
                         ...prev,
@@ -2267,7 +2274,9 @@ export default function AdminProductsPage() {
                   />
 
                   <p className="mt-2 text-xs leading-6 text-[var(--color-text-muted)]">
-                    موجودی کل شامل کالاهای رزروشده هم می‌شود.
+                    {form.variants?.enabled
+                      ? "موجودی کل به‌صورت خودکار از مجموع ترکیب‌های فعال محاسبه می‌شود؛ موجودی هر ترکیب را در بخش تنوع‌ها وارد کن."
+                      : "موجودی کل شامل کالاهای رزروشده هم می‌شود."}
                   </p>
                 </div>
 
