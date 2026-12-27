@@ -338,11 +338,16 @@ export async function PATCH(req, { params }) {
         where: { productId: id, isActive: true, isDefault: false },
       });
 
+      if (
+        activeSelectableVariantCount > 0 &&
+        (hasStock || hasPricingChange) &&
+        !has(body, "variants")
+      ) {
+        return { type: "VARIANT_STOCK_MANAGED" };
+      }
+
       if (hasStock && activeSelectableVariantCount > 0) {
-        if (!isFullEdit) {
-          return { type: "VARIANT_STOCK_MANAGED" };
-        }
-        // In a full edit, the variants API will persist each combination's stock.
+        // Stock is derived from the submitted variant combinations.
         delete updateData.stock;
       }
 
