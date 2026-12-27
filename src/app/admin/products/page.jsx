@@ -16,6 +16,7 @@ import {
   CheckCircleIcon,
 } from "@heroicons/react/24/outline";
 import Image from "next/image";
+import ProductVariantsEditor from "@/components/ProductVariantsEditor";
 import {
   calculateProductPricing,
   PricingError,
@@ -35,7 +36,36 @@ const emptyForm = {
   supplierId: "",
   stock: "0",
   specs: [],
+  variants: { enabled: false, options: [], items: [] },
 };
+function getVariantEditorState(variants) {
+  const rows = Array.isArray(variants) ? variants : [];
+  const optionRows = rows.filter((item) =>
+    item?.options && typeof item.options === "object" &&
+    !Array.isArray(item.options) && Object.keys(item.options).length > 0
+  );
+  if (!optionRows.length) return { enabled: false, options: [], items: [] };
+  const optionMap = new Map();
+  for (const variant of optionRows) {
+    for (const [name, value] of Object.entries(variant.options)) {
+      if (!optionMap.has(name)) optionMap.set(name, new Set());
+      optionMap.get(name).add(String(value));
+    }
+  }
+  return {
+    enabled: true,
+    options: [...optionMap.entries()].map(([name, values]) => ({ name, values: [...values] })),
+    items: optionRows.map((variant) => ({
+      options: variant.options,
+      sku: variant.sku || "",
+      basePrice: variant.basePrice == null ? "" : String(variant.basePrice),
+      discount: String(variant.discount ?? 0),
+      stock: String(variant.stock ?? 0),
+      isActive: Boolean(variant.isActive),
+    })),
+  };
+}
+
 
 const viewLabels = {
   all: "همه محصولات",
@@ -1507,6 +1537,27 @@ export default function AdminProductsPage() {
         setPage(1);
       }
 
+      const variantProductId = editingProduct?.id ?? data.product?.id;
+      if (!variantProductId) {
+        setFormError("محصول ذخیره شد، اما شناسه آن برای ثبت تنوع‌ها دریافت نشد.");
+        return;
+      }
+
+      const variantsResponse = await fetch(
+        "/api/admin/products/" + variantProductId + "/variants",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(form.variants || { enabled: false, options: [], items: [] }),
+        }
+      );
+      const variantsData = await variantsResponse.json().catch(() => ({}));
+      if (!variantsResponse.ok) {
+        setReloadKey((current) => current + 1);
+        setFormError("اطلاعات اصلی محصول ذخیره شد، اما تنوع‌ها ثبت نشدند: " + (variantsData.error || "خطای نامشخص"));
+        return;
+      }
+
       // فهرست و شمارنده‌ها بعد از ذخیره از سرور همگام می‌شوند.
       setReloadKey((current) => current + 1);
 
@@ -1720,6 +1771,7 @@ export default function AdminProductsPage() {
       description: product.description || "",
       supplierId: product.supplierId || "",
       stock: String(product.stock ?? 0),
+      variants: getVariantEditorState(product.variants),
       specs: Array.isArray(product.specs)
         ? product.specs.map((spec) => ({
             key: spec.key || "",
@@ -2401,6 +2453,13 @@ export default function AdminProductsPage() {
               className="w-full min-w-0 resize-y rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-3 text-sm leading-7 text-[var(--color-text)] outline-none focus:border-[var(--color-accent)] sm:px-4"
             />
           </div>
+
+          <ProductVariantsEditor
+            value={form.variants}
+            onChange={(variants) => setForm((prev) => ({ ...prev, variants }))}
+            defaultBasePrice={form.basePrice}
+            defaultDiscount={form.discount}
+          />
 
           {/* مشخصات فنی */}
           <section className="min-w-0 rounded-2xl border border-[var(--color-border)] p-3 sm:p-5">
