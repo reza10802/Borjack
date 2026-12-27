@@ -179,15 +179,13 @@ async function getCategoryData(slug) {
     );
   };
 
-  // فقط زیر‌دسته‌هایی که محصول منتشرشده دارند
+  // تمام زیر‌دسته‌های فعال نمایش داده می‌شوند؛ حتی اگر فعلاً محصولی نداشته باشند.
   const childCategories = (
     childrenMap.get(category.id) || []
-  )
-    .map((child) => ({
-      ...child,
-      productCount: getBranchProductCount(child.id),
-    }))
-    .filter((child) => child.productCount > 0);
+  ).map((child) => ({
+    ...child,
+    productCount: getBranchProductCount(child.id),
+  }));
 
   const productCount = getBranchProductCount(category.id);
 
@@ -259,7 +257,7 @@ export async function generateMetadata({ params }) {
 
   const description = getDescription(category);
 
-  if (productCount === 0 && childCategories.length === 0) {
+  if (productCount === 0) {
     return {
       title: category.title,
       description,
