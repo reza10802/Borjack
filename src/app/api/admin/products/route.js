@@ -382,7 +382,7 @@ export async function POST(req) {
           },
         },
       });
-    });;
+    });
 
     // ثبت جزئیات مالی محصول در لاگ مدیریتی
     await logAction({
