@@ -228,6 +228,10 @@ export async function syncProductVariants(tx, productId, normalizedVariants) {
     throw new ProductVariantInputError("هیچ تنوع قابل فروشی تعریف نشده است.");
   }
 
+  if (!normalizedVariants.some((variant) => variant.isDefault || variant.isActive !== false)) {
+    throw new ProductVariantInputError("حداقل یک ترکیب باید فعال و قابل خرید باشد.");
+  }
+
   const existing = await tx.productVariant.findMany({
     where: { productId },
   });
