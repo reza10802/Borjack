@@ -53,6 +53,16 @@ export function getOrderStockEntries(items) {
 
 async function changeVariantReservation(tx, entry, direction) {
   const amount = entry.quantity;
+
+  // All stock-changing flows lock the aggregate product before a variant.
+  const productLock = await tx.$queryRaw`
+    SELECT "id" FROM "Product"
+    WHERE "id" = ${entry.productId}
+    FOR UPDATE
+  `;
+  if (productLock.length !== 1) {
+    throw new StockReservationIntegrityError(entry.productId, entry.variantId);
+  }
   if (direction === "reserve") {
     const rows = await tx.$queryRaw`
       UPDATE "ProductVariant" AS v
@@ -269,6 +279,15 @@ export async function restockOrderStock(tx, order) {
   const entries = getOrderStockEntries(order.items);
   for (const entry of entries) {
     if (entry.variantId !== null) {
+      const productLock = await tx.$queryRaw`
+        SELECT "id" FROM "Product"
+        WHERE "id" = ${entry.productId}
+        FOR UPDATE
+      `;
+      if (productLock.length !== 1) {
+        throw new StockReservationIntegrityError(entry.productId, entry.variantId);
+      }
+
       const variantRows = await tx.$queryRaw`
         UPDATE "ProductVariant"
         SET "stock" = "stock" + ${entry.quantity}
