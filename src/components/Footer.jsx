@@ -34,21 +34,18 @@ async function getFooterCategories() {
   try {
     return await prisma.category.findMany({
       where: {
-        products: {
-          some: {
-            isPublished: true,
-            deletedAt: null,
-          },
-        },
+        isActive: true,
       },
       select: {
         id: true,
         title: true,
         slug: true,
+        sortOrder: true,
       },
-      orderBy: {
-        title: "asc",
-      },
+      orderBy: [
+        { sortOrder: "asc" },
+        { title: "asc" },
+      ],
     });
   } catch (error) {
     console.error("Failed to load footer categories:", error);
