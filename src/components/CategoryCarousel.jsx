@@ -97,17 +97,15 @@ export default function CategoryCarousel({ categories = [] }) {
         onSlideChange={syncNavigation}
         onResize={syncNavigation}
         onBreakpoint={syncNavigation}
-        slidesPerView={2.15}
+        slidesPerView={2}
         slidesPerGroup={1}
+        centeredSlides={false}
+        roundLengths
         spaceBetween={12}
         watchOverflow
         grabCursor
         breakpoints={{
-          480: {
-            slidesPerView: 2.5,
-            spaceBetween: 14,
-          },
-          640: {
+640: {
             slidesPerView: 3,
             spaceBetween: 16,
           },
@@ -120,7 +118,7 @@ export default function CategoryCarousel({ categories = [] }) {
             spaceBetween: 18,
           },
         }}
-        className="!overflow-visible"
+        className="!overflow-hidden"
       >
         {categories.map((category) => (
           <SwiperSlide key={category.id} className="h-auto">
