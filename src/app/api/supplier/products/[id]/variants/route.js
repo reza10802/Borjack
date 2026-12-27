@@ -71,9 +71,11 @@ export async function POST(req, { params }) {
       },
     });
 
+    const safeVariants = result.variants.map(({ commissionPercent, ...variant }) => variant);
+
     return NextResponse.json({
       success: true,
-      variants: result.variants,
+      variants: safeVariants,
       message: "تنوع‌های محصول ذخیره شدند و برای بررسی مدیر ارسال می‌شوند.",
     });
   } catch (error) {
