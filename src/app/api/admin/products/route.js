@@ -8,6 +8,7 @@ import {
   calculateProductPricing,
   PricingError,
 } from "@/lib/pricing";
+import { getCategoryVariantAttributes } from "@/lib/category-variant-attributes";
 import {
   normalizeVariantPayload,
   syncProductVariants,
@@ -359,9 +360,14 @@ export async function POST(req) {
       });
 
       if (Object.hasOwn(body, "variants")) {
+        const allowedAttributes = await getCategoryVariantAttributes(
+          tx,
+          finalCategoryId
+        );
         const normalizedVariants = normalizeVariantPayload(
           body.variants,
-          createdProduct
+          createdProduct,
+          allowedAttributes
         );
         await syncProductVariants(tx, createdProduct.id, normalizedVariants);
       }
