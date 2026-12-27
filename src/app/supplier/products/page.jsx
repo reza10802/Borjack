@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import Pagination from "@/components/pagination";
 import SearchInput from "@/components/SearchInput";
+import ProductVariantsEditor from "@/components/ProductVariantsEditor";
 
 const FILTERS = [
   { value: "all", label: "همه" },
@@ -37,7 +38,36 @@ const EMPTY_FORM = {
   description: "",
   stock: "0",
   specs: [],
+  variants: { enabled: false, options: [], items: [] },
 };
+function getVariantEditorState(variants) {
+  const rows = Array.isArray(variants) ? variants : [];
+  const optionRows = rows.filter((item) =>
+    item?.options && typeof item.options === "object" &&
+    !Array.isArray(item.options) && Object.keys(item.options).length > 0
+  );
+  if (!optionRows.length) return { enabled: false, options: [], items: [] };
+  const map = new Map();
+  for (const variant of optionRows) {
+    for (const [name, value] of Object.entries(variant.options)) {
+      if (!map.has(name)) map.set(name, new Set());
+      map.get(name).add(String(value));
+    }
+  }
+  return {
+    enabled: true,
+    options: [...map.entries()].map(([name, values]) => ({ name, values: [...values] })),
+    items: optionRows.map((variant) => ({
+      options: variant.options,
+      sku: variant.sku || "",
+      basePrice: variant.basePrice == null ? "" : String(variant.basePrice),
+      discount: String(variant.discount ?? 0),
+      stock: String(variant.stock ?? 0),
+      isActive: Boolean(variant.isActive),
+    })),
+  };
+}
+
 
 function publicationState(product) {
   if (product.deletedAt) {
@@ -500,6 +530,7 @@ export default function SupplierProductsPage() {
         gallery,
         description: product.description || "",
         stock: String(product.stock ?? 0),
+        variants: getVariantEditorState(product.variants),
         specs: (product.specs || []).map((spec) => ({
           key: spec.key || "",
           value: String(spec.value ?? ""),
@@ -887,6 +918,26 @@ export default function SupplierProductsPage() {
         setFormError(
           data.error || "ذخیره محصول انجام نشد."
         );
+        return;
+      }
+
+
+      const variantProductId = editingProductId ?? data.product?.id;
+      if (!variantProductId) {
+        setFormError("محصول ذخیره شد، اما شناسه آن برای ثبت تنوع‌ها دریافت نشد.");
+        return;
+      }
+      const variantsResponse = await fetch(
+        "/api/supplier/products/" + variantProductId + "/variants",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(form.variants || { enabled: false, options: [], items: [] }),
+        }
+      );
+      const variantsData = await variantsResponse.json().catch(() => ({}));
+      if (!variantsResponse.ok) {
+        setFormError("اطلاعات اصلی محصول ذخیره شد، اما تنوع‌ها ثبت نشدند: " + (variantsData.error || "خطای نامشخص"));
         return;
       }
 
@@ -1393,6 +1444,13 @@ export default function SupplierProductsPage() {
               <ImageGuide />
             </div>
           </section>
+
+          <ProductVariantsEditor
+            value={form.variants}
+            onChange={(variants) => setForm((prev) => ({ ...prev, variants }))}
+            defaultBasePrice={form.basePrice}
+            defaultDiscount={form.discount}
+          />
 
           <section className="rounded-xl border border-[var(--color-border)] p-4">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
