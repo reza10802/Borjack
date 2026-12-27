@@ -17,6 +17,16 @@ export class ProductVariantInputError extends Error {
 function cleanText(value, maxLength) {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
+function calculateVariantPricing(basePrice, discount, label = "این تنوع") {
+  try {
+    return calculateProductPricing({ basePrice, discount });
+  } catch (error) {
+    if (error instanceof PricingError) {
+      throw new ProductVariantInputError(label + ": " + error.message);
+    }
+    throw error;
+  }
+}
 
 function makeOptionKey(options) {
   const entries = Object.entries(options).sort(([a], [b]) =>
@@ -49,7 +59,7 @@ export function normalizeVariantPayload(input, fallback = {}) {
       : 0;
 
     if (basePrice !== null) {
-      const pricing = calculateProductPricing({ basePrice, discount });
+      const pricing = calculateVariantPricing(basePrice, discount, "قیمت محصول");
       return [{
         optionKey: "__DEFAULT__",
         options: {},
@@ -70,8 +80,9 @@ export function normalizeVariantPayload(input, fallback = {}) {
     const stock = Number(fallback.stock ?? 0);
     if (
       !Number.isSafeInteger(price) || price <= 0 ||
-      !Number.isSafeInteger(originalPrice) || originalPrice <= 0 ||
-      !Number.isSafeInteger(stock) || stock < 0 || stock > MAX_STOCK
+      !Number.isSafeInteger(originalPrice) || originalPrice <= 0 || originalPrice > MAX_DB_INT ||
+      !Number.isSafeInteger(stock) || stock < 0 || stock > MAX_STOCK ||
+      !Number.isSafeInteger(discount) || discount < 0 || discount > 99
     ) {
       throw new ProductVariantInputError(
         "برای محصول قدیمی، قیمت و موجودی معتبر لازم است."
@@ -207,7 +218,7 @@ export function normalizeVariantPayload(input, fallback = {}) {
       );
     }
 
-    const pricing = calculateProductPricing({ basePrice, discount });
+    const pricing = calculateVariantPricing(basePrice, discount, "قیمت ترکیب شماره " + (index + 1));
     const image = cleanText(raw.image, 1000) || null;
 
     return {
