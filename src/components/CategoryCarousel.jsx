@@ -127,17 +127,17 @@ export default function CategoryCarousel({ categories = [] }) {
             <Link
               href={"/category/" + encodeURIComponent(category.slug)}
               title={category.title}
-              className="
-                group relative flex h-[168px] min-w-0 flex-col items-center
-                justify-between overflow-hidden rounded-2xl border
-                border-[var(--color-border)] bg-[var(--color-surface-2)]
-                px-3 py-4 text-center shadow-sm transition duration-300
-                hover:-translate-y-1 hover:border-orange-400/60
-                hover:shadow-lg hover:shadow-orange-950/5
-                focus-visible:outline-none focus-visible:ring-2
-                focus-visible:ring-[var(--color-accent)]
-                sm:h-[184px] sm:rounded-3xl sm:px-4 sm:py-5
-              "
+              className={[
+                "group relative flex h-[168px] min-w-0 flex-col items-center",
+                "justify-between overflow-hidden rounded-2xl border",
+                "border-[var(--color-border)] bg-[var(--color-surface-2)]",
+                "px-3 py-4 text-center shadow-sm transition duration-300",
+                "hover:-translate-y-1 hover:border-orange-400/60",
+                "hover:shadow-lg hover:shadow-orange-950/5",
+                "focus-visible:outline-none focus-visible:ring-2",
+                "focus-visible:ring-[var(--color-accent)]",
+                "sm:h-[184px] sm:rounded-3xl sm:px-4 sm:py-5",
+              ].join(" ")}
             >
               <span className="pointer-events-none absolute -right-7 -top-8 h-24 w-24 rounded-full bg-orange-500/10 transition-transform duration-300 group-hover:scale-125" />
               <span className="pointer-events-none absolute -bottom-10 -left-8 h-24 w-24 rounded-full bg-slate-400/10" />
