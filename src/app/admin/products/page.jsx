@@ -1774,8 +1774,11 @@ export default function AdminProductsPage() {
   );
 
   // مقادیر موجودی در فرم
-  const formStockValue =
-    form.stock === "" ? NaN : Number(form.stock);
+  const formStockValue = form.variants?.enabled
+    ? (form.variants.items || [])
+        .filter((item) => item.isActive !== false)
+        .reduce((sum, item) => sum + Number(item.stock || 0), 0)
+    : form.stock === "" ? NaN : Number(form.stock);
 
   const formReservedStock = getSafeInteger(
     editingProduct?.reservedStock,
