@@ -102,6 +102,8 @@ export async function GET(req) {
                 select: {
                   id: true,
                   productId: true,
+                  variantSkuAtPurchase: true,
+                  variantOptionsAtPurchase: true,
 
                   product: {
                     select: {
