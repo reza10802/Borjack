@@ -41,8 +41,30 @@ function compareCategories(a, b) {
 // the category structure configured by the administrator, not the current
 // number of published products.
 function buildCategoryList(categories) {
+  const activeCategoryMap = new Map(
+    categories.map((category) => [category.id, category])
+  );
+
+  // A public subcategory must have an active parent chain.
+  // This keeps homepage links consistent with the public category page.
+  const visibleCategories = categories.filter((category) => {
+    const visited = new Set();
+    let current = category;
+
+    while (current) {
+      if (visited.has(current.id)) return false;
+      visited.add(current.id);
+
+      if (current.parentId == null) return true;
+
+      current = activeCategoryMap.get(current.parentId);
+    }
+
+    return false;
+  });
+
   const categoryMap = new Map(
-    categories.map((category) => [
+    visibleCategories.map((category) => [
       category.id,
       {
         ...category,
@@ -53,7 +75,7 @@ function buildCategoryList(categories) {
 
   const roots = [];
 
-  for (const category of categories) {
+  for (const category of visibleCategories) {
     const node = categoryMap.get(category.id);
     const parent = categoryMap.get(category.parentId);
 
