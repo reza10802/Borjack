@@ -545,7 +545,7 @@ export default function CheckoutPage() {
       }
 
       const quantity = Number(item.quantity);
-      const price = Number(product.price);
+      const price = Number(item.variant?.price ?? product.price);
 
       if (
         !Number.isSafeInteger(quantity) ||
@@ -1312,15 +1312,21 @@ export default function CheckoutPage() {
                       key={item.id}
                       className="flex justify-between gap-3 text-sm"
                     >
-                      <span>
+                      <span className="min-w-0">
                         {item.product.title}
-                        {" × "}
-                        {Number(item.quantity).toLocaleString("fa-IR")}
+                        {item.variant?.options && Object.keys(item.variant.options).length > 0 && (
+                          <span className="mt-1 block text-xs text-[var(--color-text-muted)]">
+                            {Object.entries(item.variant.options).map(([name, value]) => name + ": " + value).join(" / ")}
+                          </span>
+                        )}
+                        <span className="block text-xs text-[var(--color-text-muted)]">
+                          {" × "}{Number(item.quantity).toLocaleString("fa-IR")}
+                        </span>
                       </span>
 
                       <span className="whitespace-nowrap">
                         {formatToman(
-                          Number(item.product.price) *
+                          Number(item.variant?.price ?? item.product.price) *
                           Number(item.quantity),
                         )}
                       </span>

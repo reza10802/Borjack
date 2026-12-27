@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState } from "react";
 import Pagination from "@/components/pagination";
 import SearchInput from "@/components/SearchInput";
+import ProductVariantsEditor from "@/components/ProductVariantsEditor";
+import { resolveCategoryVariantAttributes } from "@/lib/category-variant-attributes";
 
 const FILTERS = [
   { value: "all", label: "همه" },
@@ -37,7 +39,36 @@ const EMPTY_FORM = {
   description: "",
   stock: "0",
   specs: [],
+  variants: { enabled: false, options: [], items: [] },
 };
+function getVariantEditorState(variants) {
+  const rows = Array.isArray(variants) ? variants : [];
+  const optionRows = rows.filter((item) =>
+    item?.options && typeof item.options === "object" &&
+    !Array.isArray(item.options) && Object.keys(item.options).length > 0
+  );
+  if (!optionRows.length) return { enabled: false, options: [], items: [] };
+  const map = new Map();
+  for (const variant of optionRows) {
+    for (const [name, value] of Object.entries(variant.options)) {
+      if (!map.has(name)) map.set(name, new Set());
+      map.get(name).add(String(value));
+    }
+  }
+  return {
+    enabled: true,
+    options: [...map.entries()].map(([name, values]) => ({ name, values: [...values] })),
+    items: optionRows.map((variant) => ({
+      options: variant.options,
+      sku: variant.sku || "",
+      basePrice: variant.basePrice == null ? "" : String(variant.basePrice),
+      discount: String(variant.discount ?? 0),
+      stock: String(variant.stock ?? 0),
+      isActive: Boolean(variant.isActive),
+    })),
+  };
+}
+
 
 function publicationState(product) {
   if (product.deletedAt) {
@@ -500,6 +531,7 @@ export default function SupplierProductsPage() {
         gallery,
         description: product.description || "",
         stock: String(product.stock ?? 0),
+        variants: getVariantEditorState(product.variants),
         specs: (product.specs || []).map((spec) => ({
           key: spec.key || "",
           value: String(spec.value ?? ""),
@@ -525,6 +557,11 @@ export default function SupplierProductsPage() {
 
   const openStockEditor = (product) => {
     if (product.deletedAt) return;
+
+    if (product.variants?.length > 0) {
+      setError("این محصول تنوع قابل انتخاب دارد؛ موجودی هر رنگ و سایز را از فرم «ویرایش محصول» مدیریت کن.");
+      return;
+    }
 
     setEditConfirmProduct(null);
     setStockEditProduct(product);
@@ -771,7 +808,11 @@ export default function SupplierProductsPage() {
         : Number(form.discount);
 
     const categoryId = Number(form.categoryId);
-    const stock = Number(form.stock);
+    const stock = form.variants?.enabled
+      ? (form.variants.items || [])
+          .filter((item) => item.isActive !== false)
+          .reduce((sum, item) => sum + Number(item.stock || 0), 0)
+      : Number(form.stock);
 
     if (!title || title.length > 200) {
       setFormError(
@@ -861,6 +902,7 @@ export default function SupplierProductsPage() {
       description,
       stock,
       specs,
+      variants: form.variants || { enabled: false, options: [], items: [] },
     };
 
     const isEditing = Boolean(editingProductId);
@@ -889,6 +931,9 @@ export default function SupplierProductsPage() {
         );
         return;
       }
+
+
+      // Product data and variants are committed atomically by the API.
 
       setForm(EMPTY_FORM);
       setShowForm(false);
@@ -1255,7 +1300,11 @@ export default function SupplierProductsPage() {
                 type="number"
                 min="0"
                 step="1"
-                value={form.stock}
+                disabled={form.variants?.enabled === true}
+                value={form.variants?.enabled
+                  ? (form.variants.items || []).filter((item) => item.isActive !== false)
+                      .reduce((sum, item) => sum + Number(item.stock || 0), 0)
+                  : form.stock}
                 onChange={(event) =>
                   setForm((prev) => ({
                     ...prev,
@@ -1393,6 +1442,22 @@ export default function SupplierProductsPage() {
               <ImageGuide />
             </div>
           </section>
+
+          <ProductVariantsEditor
+            value={form.variants}
+            onChange={(variants) => setForm((prev) => ({
+              ...prev,
+              variants,
+              stock: !variants.enabled && prev.variants?.enabled
+                ? String((prev.variants.items || [])
+                    .filter((item) => item.isActive !== false)
+                    .reduce((sum, item) => sum + Number(item.stock || 0), 0))
+                : prev.stock,
+            }))}
+            defaultBasePrice={form.basePrice}
+            defaultDiscount={form.discount}
+            availableAttributes={resolveCategoryVariantAttributes(categories, form.categoryId)}
+          />
 
           <section className="rounded-xl border border-[var(--color-border)] p-4">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

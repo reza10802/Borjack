@@ -65,10 +65,7 @@ export async function GET() {
     const visibleIds = new Set();
 
     for (const category of categories) {
-      if (
-        !category.isActive ||
-        (productCountMap.get(category.id) ?? 0) === 0
-      ) {
+      if (!category.isActive) {
         continue;
       }
 

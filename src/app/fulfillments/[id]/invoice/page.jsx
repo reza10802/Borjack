@@ -368,7 +368,17 @@ export default function FulfillmentInvoicePage() {
                     </td>
 
                     <td className="px-2 py-2 font-medium leading-5 break-words">
-                      {item.title}
+                      <div>{item.title}</div>
+                      {item.variantOptions && Object.keys(item.variantOptions).length > 0 && (
+                        <div className="mt-1 text-[10px] font-normal text-zinc-600">
+                          {Object.entries(item.variantOptions).map(([name, value]) => name + ": " + value).join(" / ")}
+                        </div>
+                      )}
+                      {item.variantSku && (
+                        <div className="mt-1 text-[9px] font-normal text-zinc-500" dir="ltr">
+                          SKU: {item.variantSku}
+                        </div>
+                      )}
                     </td>
 
                     <td className="px-1 py-2 text-center tabular-nums">

@@ -124,6 +124,9 @@ export async function GET(req) {
             select: {
               id: true,
               productId: true,
+              variantId: true,
+              variantSkuAtPurchase: true,
+              variantOptionsAtPurchase: true,
               quantity: true,
               price: true,
               supplierId: true,
@@ -196,6 +199,9 @@ export async function GET(req) {
                     select: {
                       id: true,
                       productId: true,
+                      variantId: true,
+                      variantSkuAtPurchase: true,
+                      variantOptionsAtPurchase: true,
                       quantity: true,
                       price: true,
                       supplierId: true,

@@ -26,10 +26,12 @@ function normalizeGuestItems(items) {
   if (!Array.isArray(items)) return [];
 
   return items.map((item) => ({
-    id: `guest-${item.productId}`,
+    id: "guest-" + (item.variantId ?? item.productId),
     productId: item.productId,
+    variantId: item.variantId ?? null,
     quantity: item.quantity,
     product: item.product,
+    variant: item.variant || null,
   }));
 }
 
@@ -99,6 +101,7 @@ export function CartProvider({ children }) {
         body: JSON.stringify({
           items: guestItems.map((item) => ({
             productId: item.productId,
+            variantId: item.variantId ?? null,
             quantity: item.quantity,
           })),
         }),
@@ -172,7 +175,7 @@ export function CartProvider({ children }) {
     };
   }, [refreshCart]);
 
-  const addToCart = async (product, quantity = 1) => {
+  const addToCart = async (product, quantity = 1, variant = null) => {
     if (user) {
       const res = await fetch("/api/cart", {
         method: "POST",
@@ -181,6 +184,7 @@ export function CartProvider({ children }) {
         },
         body: JSON.stringify({
           productId: product.id,
+          variantId: variant?.id ?? product.variants?.find((item) => item.isDefault)?.id,
           quantity,
         }),
       });
@@ -197,6 +201,7 @@ export function CartProvider({ children }) {
     } else {
       const items = addToGuestCart(
         product,
+        variant,
         quantity,
         MAX_QUANTITY_PER_ITEM
       );
@@ -207,13 +212,13 @@ export function CartProvider({ children }) {
     window.dispatchEvent(new Event("cart-updated"));
   };
 
-  const updateQuantity = async (productId, quantity) => {
+  const updateQuantity = async (variantId, quantity) => {
     if (quantity < 1) {
-      return removeItem(productId);
+      return removeItem(variantId);
     }
 
     if (user) {
-      const res = await fetch(`/api/cart/${productId}`, {
+      const res = await fetch("/api/cart/" + variantId, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -226,7 +231,7 @@ export function CartProvider({ children }) {
       await refreshCart();
     } else {
       const items = updateGuestCartQuantity(
-        productId,
+        variantId,
         quantity,
         MAX_QUANTITY_PER_ITEM
       );
@@ -235,9 +240,9 @@ export function CartProvider({ children }) {
     }
   };
 
-  const removeItem = async (productId) => {
+  const removeItem = async (variantId) => {
     if (user) {
-      const res = await fetch(`/api/cart/${productId}`, {
+      const res = await fetch("/api/cart/" + variantId, {
         method: "DELETE",
       });
 
@@ -245,7 +250,7 @@ export function CartProvider({ children }) {
 
       await refreshCart();
     } else {
-      const items = removeFromGuestCart(productId);
+      const items = removeFromGuestCart(variantId);
 
       setCartItems(normalizeGuestItems(items));
     }

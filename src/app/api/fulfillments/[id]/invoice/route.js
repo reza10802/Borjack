@@ -143,6 +143,8 @@ export async function GET(req, { params }) {
                 supplierId: true,
                 supplierSnapshotCaptured: true,
                 originalPriceAtPurchase: true,
+                variantSkuAtPurchase: true,
+                variantOptionsAtPurchase: true,
 
                 product: {
                   select: {
@@ -609,6 +611,8 @@ export async function GET(req, { params }) {
         id: item.id,
         productId: item.productId,
         title: item.product?.title || "کالای سفارش",
+        variantSku: item.variantSkuAtPurchase || null,
+        variantOptions: item.variantOptionsAtPurchase || null,
 
         quantity,
 

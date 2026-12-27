@@ -16,6 +16,8 @@ import {
   CheckCircleIcon,
 } from "@heroicons/react/24/outline";
 import Image from "next/image";
+import ProductVariantsEditor from "@/components/ProductVariantsEditor";
+import { resolveCategoryVariantAttributes } from "@/lib/category-variant-attributes";
 import {
   calculateProductPricing,
   PricingError,
@@ -35,7 +37,36 @@ const emptyForm = {
   supplierId: "",
   stock: "0",
   specs: [],
+  variants: { enabled: false, options: [], items: [] },
 };
+function getVariantEditorState(variants) {
+  const rows = Array.isArray(variants) ? variants : [];
+  const optionRows = rows.filter((item) =>
+    item?.options && typeof item.options === "object" &&
+    !Array.isArray(item.options) && Object.keys(item.options).length > 0
+  );
+  if (!optionRows.length) return { enabled: false, options: [], items: [] };
+  const optionMap = new Map();
+  for (const variant of optionRows) {
+    for (const [name, value] of Object.entries(variant.options)) {
+      if (!optionMap.has(name)) optionMap.set(name, new Set());
+      optionMap.get(name).add(String(value));
+    }
+  }
+  return {
+    enabled: true,
+    options: [...optionMap.entries()].map(([name, values]) => ({ name, values: [...values] })),
+    items: optionRows.map((variant) => ({
+      options: variant.options,
+      sku: variant.sku || "",
+      basePrice: variant.basePrice == null ? "" : String(variant.basePrice),
+      discount: String(variant.discount ?? 0),
+      stock: String(variant.stock ?? 0),
+      isActive: Boolean(variant.isActive),
+    })),
+  };
+}
+
 
 const viewLabels = {
   all: "همه محصولات",
@@ -1384,8 +1415,11 @@ export default function AdminProductsPage() {
     const requestedDiscount =
       form.discount === "" ? NaN : Number(form.discount);
 
-    const requestedStock =
-      form.stock === "" ? NaN : Number(form.stock);
+    const requestedStock = form.variants?.enabled
+      ? (form.variants.items || [])
+          .filter((item) => item.isActive !== false)
+          .reduce((sum, item) => sum + Number(item.stock || 0), 0)
+      : form.stock === "" ? NaN : Number(form.stock);
 
     const reservedStock = getSafeInteger(
       editingProduct?.reservedStock,
@@ -1470,6 +1504,7 @@ export default function AdminProductsPage() {
       description: form.description.trim(),
       stock: requestedStock,
       specs: cleanSpecs,
+      variants: form.variants || { enabled: false, options: [], items: [] },
 
       ...(editingProduct
         ? {}
@@ -1506,6 +1541,8 @@ export default function AdminProductsPage() {
       if (!editingProduct) {
         setPage(1);
       }
+
+      // Product data and variants are committed atomically by the API.
 
       // فهرست و شمارنده‌ها بعد از ذخیره از سرور همگام می‌شوند.
       setReloadKey((current) => current + 1);
@@ -1720,6 +1757,7 @@ export default function AdminProductsPage() {
       description: product.description || "",
       supplierId: product.supplierId || "",
       stock: String(product.stock ?? 0),
+      variants: getVariantEditorState(product.variants),
       specs: Array.isArray(product.specs)
         ? product.specs.map((spec) => ({
             key: spec.key || "",
@@ -1737,8 +1775,11 @@ export default function AdminProductsPage() {
   );
 
   // مقادیر موجودی در فرم
-  const formStockValue =
-    form.stock === "" ? NaN : Number(form.stock);
+  const formStockValue = form.variants?.enabled
+    ? (form.variants.items || [])
+        .filter((item) => item.isActive !== false)
+        .reduce((sum, item) => sum + Number(item.stock || 0), 0)
+    : form.stock === "" ? NaN : Number(form.stock);
 
   const formReservedStock = getSafeInteger(
     editingProduct?.reservedStock,
@@ -2203,7 +2244,11 @@ export default function AdminProductsPage() {
                     step="1"
                     required
                     inputMode="numeric"
-                    value={form.stock}
+                    disabled={form.variants?.enabled === true}
+                    value={form.variants?.enabled
+                      ? (form.variants.items || []).filter((item) => item.isActive !== false)
+                          .reduce((sum, item) => sum + Number(item.stock || 0), 0)
+                      : form.stock}
                     onChange={(event) =>
                       setForm((prev) => ({
                         ...prev,
@@ -2215,7 +2260,9 @@ export default function AdminProductsPage() {
                   />
 
                   <p className="mt-2 text-xs leading-6 text-[var(--color-text-muted)]">
-                    موجودی کل شامل کالاهای رزروشده هم می‌شود.
+                    {form.variants?.enabled
+                      ? "موجودی کل به‌صورت خودکار از مجموع ترکیب‌های فعال محاسبه می‌شود؛ موجودی هر ترکیب را در بخش تنوع‌ها وارد کن."
+                      : "موجودی کل شامل کالاهای رزروشده هم می‌شود."}
                   </p>
                 </div>
 
@@ -2402,6 +2449,22 @@ export default function AdminProductsPage() {
             />
           </div>
 
+          <ProductVariantsEditor
+            value={form.variants}
+            onChange={(variants) => setForm((prev) => ({
+              ...prev,
+              variants,
+              stock: !variants.enabled && prev.variants?.enabled
+                ? String((prev.variants.items || [])
+                    .filter((item) => item.isActive !== false)
+                    .reduce((sum, item) => sum + Number(item.stock || 0), 0))
+                : prev.stock,
+            }))}
+            defaultBasePrice={form.basePrice}
+            defaultDiscount={form.discount}
+            availableAttributes={resolveCategoryVariantAttributes(categories, form.categoryId)}
+          />
+
           {/* مشخصات فنی */}
           <section className="min-w-0 rounded-2xl border border-[var(--color-border)] p-3 sm:p-5">
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -2467,10 +2530,10 @@ export default function AdminProductsPage() {
                     <button
                       type="button"
                       onClick={() => removeSpec(index)}
-                      aria-label="حذف مشخصه"
+                      aria-label="حذف"
                       className="inline-flex h-10 w-full items-center justify-center rounded-lg text-sm text-red-500 transition hover:bg-red-500/10 sm:w-10"
                     >
-                      حذف مشخصه
+                      حذف
                     </button>
                   </div>
                 ))}

@@ -6,6 +6,7 @@ import {
   requireRoles,
   ROLES,
 } from "@/lib/auth";
+import { parseCategoryVariantAttributes } from "@/lib/category-variant-attributes";
 
 // ساخت slug از عنوان فارسی یا انگلیسی
 function slugify(value) {
@@ -276,6 +277,15 @@ export async function POST(req) {
       80
     );
 
+    const variantAttributesResult = parseCategoryVariantAttributes(
+      body.variantAttributes ?? []
+    );
+
+    const inheritVariantAttributes =
+      body.inheritVariantAttributes === undefined
+        ? true
+        : body.inheritVariantAttributes;
+
     const parentResult = parseParentId(body.parentId);
 
     const sortResult =
@@ -291,8 +301,10 @@ export async function POST(req) {
     if (
       !descriptionResult.valid ||
       !iconResult.valid ||
+      !variantAttributesResult.valid ||
       !parentResult.valid ||
       !sortResult.valid ||
+      typeof inheritVariantAttributes !== "boolean" ||
       typeof isActive !== "boolean"
     ) {
       return NextResponse.json(
@@ -337,6 +349,8 @@ export async function POST(req) {
         parentId: parentResult.value,
         sortOrder: sortResult.value,
         isActive,
+        variantAttributes: variantAttributesResult.value,
+        inheritVariantAttributes,
       },
     });
 
@@ -478,6 +492,32 @@ export async function PUT(req) {
       }
 
       data.icon = result.value;
+    }
+
+    // ویژگی‌های قابل انتخاب در محصولات این دسته
+    if (Object.hasOwn(body, "variantAttributes")) {
+      const result = parseCategoryVariantAttributes(body.variantAttributes);
+
+      if (!result.valid) {
+        return NextResponse.json(
+          { error: result.error },
+          { status: 400 }
+        );
+      }
+
+      data.variantAttributes = result.value;
+    }
+
+    // نحوه به ارث بردن ویژگی‌های دسته والد
+    if (Object.hasOwn(body, "inheritVariantAttributes")) {
+      if (typeof body.inheritVariantAttributes !== "boolean") {
+        return NextResponse.json(
+          { error: "وضعیت به ارث بردن ویژگی‌های دسته والد معتبر نیست." },
+          { status: 400 }
+        );
+      }
+
+      data.inheritVariantAttributes = body.inheritVariantAttributes;
     }
 
     // دسته‌بندی والد

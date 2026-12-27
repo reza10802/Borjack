@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
@@ -10,152 +9,129 @@ const MAX_BODY_BYTES = 32 * 1024;
 export async function POST(req) {
   try {
     const user = await getSessionUser();
-
     if (!user) {
-      return NextResponse.json(
-        { error: "لاگین نشدی" },
-        { status: 401 },
-      );
+      return NextResponse.json({ error: "لاگین نشدی" }, { status: 401 });
     }
 
-    // Bounded input: avoids long transactions holding row locks on many Product rows.
     if (Number(req.headers.get("content-length") || 0) > MAX_BODY_BYTES) {
       return NextResponse.json({ error: "درخواست بیش از حد بزرگ است" }, { status: 413 });
     }
+
     const body = await req.json().catch(() => null);
-    const items = Array.isArray(body?.items) ? body.items : [];
-    if (items.length > MAX_MERGE_ITEMS) {
+    const rawItems = Array.isArray(body?.items) ? body.items : [];
+    if (rawItems.length > MAX_MERGE_ITEMS) {
       return NextResponse.json({ error: "تعداد اقلام سبد بیش از حد مجاز است" }, { status: 400 });
     }
 
-    // اعتبارسنجی و تجمیع شناسه‌های تکراری
     const quantities = new Map();
-
-    for (const raw of items) {
-      if (!raw || typeof raw !== "object") {
-        continue;
-      }
-
+    for (const raw of rawItems) {
+      if (!raw || typeof raw !== "object") continue;
       const productId = Number(raw.productId);
+      const variantId = raw.variantId == null ? null : Number(raw.variantId);
       const quantity = Number(raw.quantity);
+      if (!Number.isSafeInteger(productId) || productId <= 0 ||
+          (variantId !== null && (!Number.isSafeInteger(variantId) || variantId <= 0)) ||
+          !Number.isSafeInteger(quantity) || quantity <= 0) continue;
 
-      if (
-        !Number.isSafeInteger(productId) ||
-        productId <= 0 ||
-        !Number.isSafeInteger(quantity) ||
-        quantity <= 0
-      ) {
-        continue;
-      }
-
-      const previous = quantities.get(productId) || 0;
-
-      quantities.set(
+      const key = variantId === null ? "product:" + productId : "variant:" + variantId;
+      const old = quantities.get(key);
+      quantities.set(key, {
         productId,
-        Math.min(
-          previous + Math.min(quantity, MAX_QUANTITY_PER_ITEM),
-          MAX_QUANTITY_PER_ITEM,
-        ),
-      );
+        variantId: variantId ?? old?.variantId ?? null,
+        quantity: Math.min((old?.quantity || 0) + quantity, MAX_QUANTITY_PER_ITEM),
+      });
     }
 
-    // ترتیب ثابت برای کاهش احتمال Deadlock
-    const entries = [...quantities.entries()].sort(
-      ([a], [b]) => a - b,
+    const entries = [...quantities.values()].sort((a, b) =>
+      a.productId - b.productId || Number(a.variantId || 0) - Number(b.variantId || 0)
     );
 
     const result = await prisma.$transaction(async (tx) => {
-      // پاک‌سازی محصولات آرشیوشده از سبد قبلی
       await tx.cartItem.deleteMany({
         where: {
           userId: user.id,
-          product: {
-            is: {
-              deletedAt: {
-                not: null,
-              },
-            },
-          },
+          product: { is: { deletedAt: { not: null } } },
         },
       });
 
       const adjustedItems = [];
       const skippedItems = [];
 
-      for (const [productId, guestQuantity] of entries) {
-        // قفل ردیف محصول برای خواندن موجودی به‌روز
-        const lockedRows = await tx.$queryRaw`
-          SELECT
-            "id",
-            "stock",
-            "reservedStock",
-            "isPublished",
-            "deletedAt"
-          FROM "Product"
-          WHERE "id" = ${productId}
+      for (const entry of entries) {
+        const { productId } = entry;
+
+        const productRows = await tx.$queryRaw`
+          SELECT "id", "isPublished", "deletedAt"
+          FROM "Product" WHERE "id" = ${productId}
           FOR UPDATE
         `;
-
-        const product = lockedRows[0];
+        const product = productRows[0];
 
         if (!product || product.deletedAt || !product.isPublished) {
-          skippedItems.push({
-            productId,
-            reason: "UNAVAILABLE",
-          });
+          skippedItems.push({ productId, variantId: entry.variantId, reason: "UNAVAILABLE" });
           continue;
         }
 
-        const availableStock = Math.max(
-          0,
-          Number(product.stock) - Number(product.reservedStock),
-        );
+        const variantRows = entry.variantId
+          ? await tx.$queryRaw`
+              SELECT "id" FROM "ProductVariant"
+              WHERE "id" = ${entry.variantId}
+                AND "productId" = ${productId}
+                AND "isActive" = TRUE
+              FOR UPDATE
+            `
+          : await tx.$queryRaw`
+              SELECT "id" FROM "ProductVariant"
+              WHERE "productId" = ${productId}
+                AND "isDefault" = TRUE
+                AND "isActive" = TRUE
+              FOR UPDATE
+            `;
 
+        const variantId = variantRows[0]?.id;
+        if (!variantId) {
+          skippedItems.push({ productId, variantId: entry.variantId, reason: "VARIANT_UNAVAILABLE" });
+          continue;
+        }
+
+        const variant = await tx.productVariant.findUnique({
+          where: { id: variantId },
+          select: { stock: true, reservedStock: true, isActive: true },
+        });
+        if (!variant || !variant.isActive) {
+          skippedItems.push({ productId, variantId, reason: "VARIANT_UNAVAILABLE" });
+          continue;
+        }
+
+        const availableStock = Math.max(0, Number(variant.stock) - Number(variant.reservedStock));
         if (availableStock <= 0) {
-          skippedItems.push({
-            productId,
-            reason: "OUT_OF_STOCK",
-            availableStock: 0,
-          });
+          skippedItems.push({ productId, variantId, reason: "OUT_OF_STOCK", availableStock: 0 });
           continue;
         }
 
         const existing = await tx.cartItem.findUnique({
-          where: {
-            userId_productId: {
-              userId: user.id,
-              productId,
-            },
-          },
+          where: { userId_variantId: { userId: user.id, variantId } },
         });
-
         const existingQuantity = existing?.quantity || 0;
+        const requestedRaw = existingQuantity + entry.quantity;
+        const requested = Math.min(requestedRaw, MAX_QUANTITY_PER_ITEM);
 
-        const rawRequestedQuantity =
-          existingQuantity + guestQuantity;
-
-        const requestedQuantity = Math.min(
-          rawRequestedQuantity,
-          MAX_QUANTITY_PER_ITEM,
-        );
-
-        // سقف تعداد هر کالا را به کاربر اطلاع می‌دهیم.
-        if (rawRequestedQuantity > MAX_QUANTITY_PER_ITEM) {
+        if (requestedRaw > MAX_QUANTITY_PER_ITEM) {
           adjustedItems.push({
             productId,
-            requestedQuantity: rawRequestedQuantity,
+            variantId,
+            requestedQuantity: requestedRaw,
             acceptedQuantity: MAX_QUANTITY_PER_ITEM,
             reason: "MAX_QUANTITY",
           });
         }
 
-        // اگر موجودی کافی نیست، تعداد قبلی سبد را دست نمی‌زنیم.
-        // مشتری خودش باید تعداد را اصلاح کند.
-        if (requestedQuantity > availableStock) {
+        if (requested > availableStock) {
           skippedItems.push({
             productId,
+            variantId,
             reason: "INSUFFICIENT_STOCK",
-            requestedQuantity,
+            requestedQuantity: requested,
             existingQuantity,
             availableStock,
           });
@@ -164,31 +140,17 @@ export async function POST(req) {
 
         if (existing) {
           await tx.cartItem.update({
-            where: {
-              userId_productId: {
-                userId: user.id,
-                productId,
-              },
-            },
-            data: {
-              quantity: requestedQuantity,
-            },
+            where: { userId_variantId: { userId: user.id, variantId } },
+            data: { quantity: requested },
           });
         } else {
           await tx.cartItem.create({
-            data: {
-              userId: user.id,
-              productId,
-              quantity: requestedQuantity,
-            },
+            data: { userId: user.id, productId, variantId, quantity: requested },
           });
         }
       }
 
-      return {
-        adjustedItems,
-        skippedItems,
-      };
+      return { adjustedItems, skippedItems };
     });
 
     return NextResponse.json({
@@ -201,10 +163,6 @@ export async function POST(req) {
       message: error?.message,
       code: error?.code,
     });
-
-    return NextResponse.json(
-      { error: "خطا در ادغام سبد خرید" },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "خطا در ادغام سبد خرید" }, { status: 500 });
   }
 }

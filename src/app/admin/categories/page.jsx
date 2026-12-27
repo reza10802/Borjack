@@ -15,6 +15,8 @@ const EMPTY_FORM = {
   parentId: "",
   sortOrder: "0",
   isActive: true,
+  variantAttributes: [],
+  inheritVariantAttributes: true,
 };
 
 // تبدیل فهرست تخت دسته‌بندی‌ها به ساختار درختی
@@ -319,6 +321,7 @@ export default function AdminCategories() {
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
+  const [newVariantAttribute, setNewVariantAttribute] = useState("");
 
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -463,6 +466,7 @@ export default function AdminCategories() {
   const resetForm = () => {
     setForm(EMPTY_FORM);
     setEditingId(null);
+    setNewVariantAttribute("");
     setError("");
   };
 
@@ -479,8 +483,13 @@ export default function AdminCategories() {
         : "",
       sortOrder: String(category.sortOrder ?? 0),
       isActive: category.isActive ?? true,
+      variantAttributes: Array.isArray(category.variantAttributes)
+        ? category.variantAttributes
+        : [],
+      inheritVariantAttributes: category.inheritVariantAttributes !== false,
     });
 
+    setNewVariantAttribute("");
     setError("");
   };
 
@@ -507,6 +516,23 @@ export default function AdminCategories() {
       form.icon.length > 80
     ) {
       setError("طول توضیحات یا آیکون معتبر نیست.");
+      return;
+    }
+
+    const variantAttributes = (form.variantAttributes || [])
+      .map((item) => String(item || "").trim().replace(/\s+/g, " "))
+      .filter(Boolean);
+
+    const normalizedVariantAttributes = variantAttributes.map((item) =>
+      item.toLocaleLowerCase("fa")
+    );
+
+    if (
+      variantAttributes.length > 20 ||
+      variantAttributes.some((item) => item.length > 60) ||
+      new Set(normalizedVariantAttributes).size !== variantAttributes.length
+    ) {
+      setError("حداکثر ۲۰ ویژگی یکتا با طول حداکثر ۶۰ نویسه مجاز است.");
       return;
     }
 
@@ -544,6 +570,8 @@ export default function AdminCategories() {
           : null,
         sortOrder,
         isActive: form.isActive,
+        variantAttributes,
+        inheritVariantAttributes: form.inheritVariantAttributes !== false,
       };
 
       const isEditing = editingId !== null;
@@ -853,6 +881,108 @@ export default function AdminCategories() {
               "
             />
           </div>
+
+          {/* ویژگی‌های قابل انتخاب برای محصولات این دسته */}
+          <section className="space-y-4 rounded-xl border border-[var(--color-border)] p-4">
+            <div>
+              <h3 className="text-sm font-bold text-[var(--color-text)]">
+                ویژگی‌های قابل انتخاب در خرید
+              </h3>
+              <p className="mt-1 text-xs leading-6 text-[var(--color-text-muted)]">
+                این ویژگی‌ها در فرم ثبت کالا به‌عنوان گزینه‌های تنوع نمایش داده می‌شوند؛
+                مقادیر هر ویژگی را فروشنده برای همان کالا تعریف می‌کند.
+              </p>
+            </div>
+
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg bg-[var(--color-surface-2)] p-3">
+              <input
+                type="checkbox"
+                checked={form.inheritVariantAttributes !== false}
+                onChange={(event) =>
+                  updateForm("inheritVariantAttributes", event.target.checked)
+                }
+                disabled={saving || !form.parentId}
+                className="mt-1 h-4 w-4 accent-[var(--color-accent)]"
+              />
+              <span>
+                <span className="block text-sm font-medium text-[var(--color-text)]">
+                  ویژگی‌های دسته والد به ارث برسد
+                </span>
+                <span className="mt-1 block text-xs leading-5 text-[var(--color-text-muted)]">
+                  در صورت فعال بودن، ویژگی‌های این دسته به ویژگی‌های والد اضافه می‌شود.
+                  با غیرفعال کردن، فقط ویژگی‌هایی که در همین دسته تعریف می‌کنی قابل استفاده خواهند بود.
+                </span>
+              </span>
+            </label>
+
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                type="text"
+                value={newVariantAttribute}
+                onChange={(event) => setNewVariantAttribute(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.preventDefault();
+                }}
+                maxLength={60}
+                placeholder="مثلاً رنگ، سایز، ظرفیت یا جنس"
+                disabled={saving || (form.variantAttributes || []).length >= 20}
+                className={inputClass}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const name = newVariantAttribute.trim().replace(/\s+/g, " ");
+                  if (!name) return;
+                  const current = form.variantAttributes || [];
+                  if (current.some((item) => item.toLocaleLowerCase("fa") === name.toLocaleLowerCase("fa"))) {
+                    setError("این ویژگی قبلاً برای دسته ثبت شده است.");
+                    return;
+                  }
+                  if (current.length >= 20) {
+                    setError("حداکثر ۲۰ ویژگی برای هر دسته مجاز است.");
+                    return;
+                  }
+                  updateForm("variantAttributes", [...current, name]);
+                  setNewVariantAttribute("");
+                }}
+                disabled={saving || !newVariantAttribute.trim() || (form.variantAttributes || []).length >= 20}
+                className="shrink-0 rounded-xl bg-[var(--color-accent)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                افزودن ویژگی
+              </button>
+            </div>
+
+            {(form.variantAttributes || []).length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {form.variantAttributes.map((attribute, index) => (
+                  <span
+                    key={`${attribute}-${index}`}
+                    className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-2 text-xs text-[var(--color-text)]"
+                  >
+                    {attribute}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateForm(
+                          "variantAttributes",
+                          form.variantAttributes.filter((_, itemIndex) => itemIndex !== index)
+                        )
+                      }
+                      disabled={saving}
+                      aria-label={`حذف ویژگی ${attribute}`}
+                      className="font-bold text-red-500"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-lg bg-[var(--color-surface-2)] p-3 text-xs leading-6 text-[var(--color-text-muted)]">
+                هنوز ویژگی‌ای تعریف نشده است. در این دسته، کالاها به‌صورت پیش‌فرض تنوع قابل انتخاب ندارند.
+              </p>
+            )}
+          </section>
 
           {/* فعال بودن */}
           <label className="

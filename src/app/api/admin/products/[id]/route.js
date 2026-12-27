@@ -15,6 +15,12 @@ import {
   calculateProductPricing,
   PricingError,
 } from "@/lib/pricing";
+import { getCategoryVariantAttributes } from "@/lib/category-variant-attributes";
+import {
+  normalizeVariantPayload,
+  syncProductVariants,
+  ProductVariantInputError,
+} from "@/lib/product-variants";
 
 const MAX_PRODUCT_STOCK = 1_000_000;
 
@@ -382,6 +388,7 @@ export async function PATCH(req, { params }) {
       "basePrice",
       "discount",
       "stock",
+      "variants",
     ];
 
     const unknownKeys = Object.keys(body).filter(
@@ -617,6 +624,27 @@ export async function PATCH(req, { params }) {
         return { type: "INVALID_RESERVED_STOCK" };
       }
 
+      const activeSelectableVariantCount = await tx.productVariant.count({
+        where: { productId, isActive: true, isDefault: false },
+      });
+
+      if (
+        activeSelectableVariantCount > 0 &&
+        (hasStock || hasPricingChange) &&
+        !has("variants")
+      ) {
+        return { type: "VARIANT_STOCK_MANAGED" };
+      }
+
+      if (
+        hasStock &&
+        activeSelectableVariantCount > 0 &&
+        body.variants?.enabled === true
+      ) {
+        // When variants stay enabled, stock is derived from their combinations.
+        delete updateData.stock;
+      }
+
       // موجودی کل نباید از تعداد رزروشده کمتر شود.
       if (
         hasStock &&
@@ -664,20 +692,88 @@ export async function PATCH(req, { params }) {
       // ذخیره محصول
       // -------------------------------------------------------
 
-      const product = await tx.product.update({
+      let product = await tx.product.update({
         where: { id: productId },
         data: updateData,
         include: {
           category: {
-            select: {
-              id: true,
-              title: true,
-            },
+            select: { id: true, title: true },
           },
           images: true,
           specs: true,
+          variants: {
+            orderBy: [{ isDefault: "desc" }, { id: "asc" }],
+          },
         },
       });
+
+      if (has("variants")) {
+        const allowedAttributes = await getCategoryVariantAttributes(
+          tx,
+          product.categoryId
+        );
+        const normalizedVariants = normalizeVariantPayload(
+          body.variants,
+          product,
+          allowedAttributes
+        );
+        await syncProductVariants(tx, productId, normalizedVariants);
+        product = await tx.product.findUnique({
+          where: { id: productId },
+          include: {
+            category: { select: { id: true, title: true } },
+            images: true,
+            specs: true,
+            variants: {
+              orderBy: [{ isDefault: "desc" }, { id: "asc" }],
+            },
+          },
+        });
+      } else if (activeSelectableVariantCount === 0 && (hasStock || isFullEdit)) {
+        // Simple products still have one internal default variant. Keep it aligned
+        // when legacy quick-edit endpoints update Product directly.
+        const defaultData = {
+          basePrice: product.basePrice,
+          commissionPercent: product.commissionPercent,
+          price: product.price,
+          originalPrice: product.originalPrice,
+          discount: product.discount,
+          stock: product.stock,
+          isDefault: true,
+          isActive: true,
+          options: {},
+        };
+        const defaultVariant = await tx.productVariant.findUnique({
+          where: { productId_optionKey: { productId, optionKey: "__DEFAULT__" } },
+          select: { id: true },
+        });
+        if (defaultVariant) {
+          await tx.productVariant.update({
+            where: { id: defaultVariant.id },
+            data: defaultData,
+          });
+        } else {
+          await tx.productVariant.create({
+            data: {
+              productId,
+              optionKey: "__DEFAULT__",
+              ...defaultData,
+              reservedStock: product.reservedStock,
+            },
+          });
+        }
+        product = await tx.product.findUnique({
+          where: { id: productId },
+          include: {
+            category: { select: { id: true, title: true } },
+            images: true,
+            specs: true,
+            variants: {
+              orderBy: [{ isDefault: "desc" }, { id: "asc" }],
+            },
+          },
+        });
+      }
 
       return {
         type: "UPDATED",
@@ -711,6 +807,13 @@ export async function PATCH(req, { params }) {
     if (result.type === "BASE_PRICE_REQUIRED") {
       return errorResponse(
         "این محصول هنوز قیمت پایه ندارد. برای تغییر قیمت آن ابتدا قیمت پایه تأمین‌کننده را وارد کنید.",
+        409,
+      );
+    }
+
+    if (result.type === "VARIANT_STOCK_MANAGED") {
+      return errorResponse(
+        "این محصول تنوع قابل انتخاب دارد؛ موجودی را در بخش تنوع‌های محصول و برای هر ترکیب جداگانه ویرایش کنید.",
         409,
       );
     }
@@ -758,6 +861,10 @@ export async function PATCH(req, { params }) {
       message: error?.message,
       code: error?.code,
     });
+
+    if (error instanceof ProductVariantInputError) {
+      return errorResponse(error.message, error.status);
+    }
 
     if (error instanceof PricingError) {
       return errorResponse(error.message, 400);
