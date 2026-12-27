@@ -349,11 +349,28 @@ export async function POST(req) {
             supplierId: true,
           },
         },
+        variant: {
+          select: {
+            id: true,
+            productId: true,
+            sku: true,
+            options: true,
+            isActive: true,
+            price: true,
+            originalPrice: true,
+            basePrice: true,
+            commissionPercent: true,
+            discount: true,
+            stock: true,
+            reservedStock: true,
+          },
+        },
       },
 
-      orderBy: {
-        productId: "asc",
-      },
+      orderBy: [
+        { productId: "asc" },
+        { variantId: "asc" },
+      ],
     });
 
     if (!cartItems.length) {
@@ -363,18 +380,44 @@ export async function POST(req) {
       );
     }
 
-    if (cartItems.some((item) => !item.product)) {
+    if (cartItems.some((item) => !item.product || !item.variant)) {
       return NextResponse.json(
         {
           error:
-            "یکی از کالاهای سبد خرید دیگر در دسترس نیست. سبد خرید را تازه‌سازی کنید.",
+            "یکی از کالاها یا تنوع انتخاب‌شده دیگر در دسترس نیست. سبد خرید را تازه‌سازی کنید.",
         },
         { status: 409 }
       );
     }
 
+    const effectiveCartItems = cartItems.map((item) => {
+      if (
+        item.variant.productId !== item.productId ||
+        !item.variant.isActive
+      ) {
+        throw new PricingError(
+          "INVALID_VARIANT",
+          "تنوع انتخاب‌شده برای یکی از کالاها دیگر قابل خرید نیست."
+        );
+      }
+
+      return {
+        ...item,
+        product: {
+          ...item.product,
+          price: item.variant.price,
+          originalPrice: item.variant.originalPrice,
+          basePrice: item.variant.basePrice,
+          commissionPercent: item.variant.commissionPercent,
+          discount: item.variant.discount,
+          stock: item.variant.stock,
+          reservedStock: item.variant.reservedStock,
+        },
+      };
+    });
+
     // گروه‌بندی با مالک واقعی محصولات
-    const groups = buildSellerGroups(cartItems);
+    const groups = buildSellerGroups(effectiveCartItems);
 
     // اعتبارسنجی انتخاب روش ارسال همه مرسوله‌ها
     const shipments = validateShippingSelections(
@@ -383,7 +426,7 @@ export async function POST(req) {
     );
 
     const productSubtotalToman =
-      calculateCartAmounts(cartItems);
+      calculateCartAmounts(effectiveCartItems);
 
     const shippingCostToman = shipments.reduce(
       (sum, shipment) => sum + shipment.shippingCost,
