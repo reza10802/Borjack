@@ -306,6 +306,18 @@ export async function PATCH(req, { params }) {
         return { type: "ARCHIVED" };
       }
 
+      const activeSelectableVariantCount = await tx.productVariant.count({
+        where: { productId: id, isActive: true, isDefault: false },
+      });
+
+      if (hasStock && activeSelectableVariantCount > 0) {
+        if (!isFullEdit) {
+          return { type: "VARIANT_STOCK_MANAGED" };
+        }
+        // In a full edit, the variants API will persist each combination's stock.
+        delete updateData.stock;
+      }
+
       // موجودی نباید از تعداد رزروشده کمتر شود.
       if (
         hasStock &&
@@ -357,6 +369,13 @@ export async function PATCH(req, { params }) {
 
     if (result.type === "CATEGORY_NOT_FOUND") {
       return badRequest("دسته‌بندی انتخاب‌شده پیدا نشد", 404);
+    }
+
+    if (result.type === "VARIANT_STOCK_MANAGED") {
+      return badRequest(
+        "این محصول تنوع قابل انتخاب دارد؛ موجودی را در بخش تنوع‌های محصول و برای هر ترکیب جداگانه ویرایش کنید.",
+        409,
+      );
     }
 
     if (result.type === "BELOW_RESERVED_STOCK") {
