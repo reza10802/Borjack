@@ -26,8 +26,9 @@ export function addToGuestCart(product, variant, quantity = 1, maxQuantity = 20)
   const variantId =
     variant?.id ?? product.variants?.find((item) => item.isDefault)?.id ?? null;
   const identity = getVariantIdentity(product.id, variantId);
-  const existingIndex = items.findIndex(
-    (item) => getVariantIdentity(item.productId, item.variantId) === identity
+  const existingIndex = items.findIndex((item) =>
+    getVariantIdentity(item.productId, item.variantId) === identity ||
+    (item.variantId == null && variant?.isDefault && item.productId === product.id)
   );
 
   const variantSnapshot = variant
@@ -46,10 +47,15 @@ export function addToGuestCart(product, variant, quantity = 1, maxQuantity = 20)
     : null;
 
   if (existingIndex > -1) {
-    items[existingIndex].quantity = Math.min(
-      items[existingIndex].quantity + quantity,
-      maxQuantity
-    );
+    items[existingIndex] = {
+      ...items[existingIndex],
+      variantId,
+      variant: variantSnapshot || items[existingIndex].variant || null,
+      quantity: Math.min(
+        Number(items[existingIndex].quantity || 0) + quantity,
+        maxQuantity
+      ),
+    };
   } else {
     items.push({
       productId: product.id,
@@ -71,14 +77,18 @@ export function addToGuestCart(product, variant, quantity = 1, maxQuantity = 20)
   return items;
 }
 
+function matchesCartIdentity(item, identity) {
+  return (item.variantId ?? item.productId) === identity;
+}
+
 export function updateGuestCartQuantity(variantId, quantity, maxQuantity = 20) {
   let items = getGuestCart();
 
   if (quantity < 1) {
-    items = items.filter((item) => item.variantId !== variantId);
+    items = items.filter((item) => !matchesCartIdentity(item, variantId));
   } else {
     items = items.map((item) =>
-      item.variantId === variantId
+      matchesCartIdentity(item, variantId)
         ? { ...item, quantity: Math.min(quantity, maxQuantity) }
         : item
     );
@@ -89,7 +99,7 @@ export function updateGuestCartQuantity(variantId, quantity, maxQuantity = 20) {
 }
 
 export function removeFromGuestCart(variantId) {
-  const items = getGuestCart().filter((item) => item.variantId !== variantId);
+  const items = getGuestCart().filter((item) => !matchesCartIdentity(item, variantId));
   saveGuestCart(items);
   return items;
 }
