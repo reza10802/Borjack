@@ -17,6 +17,20 @@ const CART_PRODUCT_SELECT = {
   },
 };
 
+const CART_VARIANT_SELECT = {
+  id: true,
+  sku: true,
+  options: true,
+  image: true,
+  price: true,
+  originalPrice: true,
+  discount: true,
+  stock: true,
+  reservedStock: true,
+  isActive: true,
+  isDefault: true,
+};
+
 function getSellerIdentity(item) {
   return item?.product?.supplier?.id ?? "BORJAK";
 }
@@ -132,7 +146,7 @@ async function getCartItems(userId) {
       product: {
         select: CART_PRODUCT_SELECT,
       },
-      variant: true,
+      variant: { select: CART_VARIANT_SELECT },
     },
     orderBy: {
       id: "desc",
