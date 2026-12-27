@@ -68,7 +68,7 @@ export default function BrandBanners() {
                   : "flex min-h-[224px] w-full items-center justify-start px-5 py-6 text-right text-[#17233d] sm:min-h-[260px] sm:px-7 lg:min-h-[280px] lg:px-8"
               }
             >
-              <div className="mr-auto w-[58%] max-w-[390px]">
+              <div className="ml-auto w-[58%] max-w-[390px]">
                 <span
                   className={
                     banner.theme === "dark"
