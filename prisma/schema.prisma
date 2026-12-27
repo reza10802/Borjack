@@ -262,6 +262,11 @@ model Category {
   // امکان غیرفعال کردن دسته بدون حذف آن
   isActive Boolean @default(true)
 
+  // ویژگی‌هایی که محصولات این دسته می‌توانند به‌عنوان تنوع قابل انتخاب داشته باشند.
+  // زیر‌دسته‌ها به‌صورت پیش‌فرض این ویژگی‌ها را به ارث می‌برند.
+  variantAttributes String[] @default([])
+  inheritVariantAttributes Boolean @default(true)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
