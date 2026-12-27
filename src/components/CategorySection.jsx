@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import {
@@ -26,8 +25,22 @@ function normalizeIconName(value) {
     : "shapes";
 }
 
-// ساخت درخت دسته‌بندی‌ها و حذف شاخه‌های بدون محصول
-function buildCategoryTree(categories, productCategoryIds) {
+function compareCategories(a, b) {
+  const orderDifference =
+    (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+
+  if (orderDifference !== 0) {
+    return orderDifference;
+  }
+
+  return a.title.localeCompare(b.title, "fa");
+}
+
+// Return every active category in parent-first order.
+// Empty categories are intentionally included so the homepage reflects
+// the category structure configured by the administrator, not the current
+// number of published products.
+function buildCategoryList(categories) {
   const categoryMap = new Map(
     categories.map((category) => [
       category.id,
@@ -38,278 +51,179 @@ function buildCategoryTree(categories, productCategoryIds) {
     ])
   );
 
-  const visibleIds = new Set();
-
-  // دسته‌هایی که محصول منتشرشده دارند و تمام والدهای آن‌ها فعال‌اند
-  for (const categoryId of productCategoryIds) {
-    let current = categoryMap.get(categoryId);
-
-    if (!current) continue;
-
-    const path = [];
-    const visited = new Set();
-    let validPath = true;
-
-    while (current) {
-      if (visited.has(current.id)) {
-        validPath = false;
-        break;
-      }
-
-      visited.add(current.id);
-      path.push(current);
-
-      if (current.parentId === null) {
-        break;
-      }
-
-      current = categoryMap.get(current.parentId);
-
-      if (!current) {
-        validPath = false;
-        break;
-      }
-    }
-
-    if (validPath) {
-      path.forEach((category) => {
-        visibleIds.add(category.id);
-      });
-    }
-  }
-
   const roots = [];
 
-  // اتصال والدها و فرز دسته‌ها
   for (const category of categories) {
-    if (!visibleIds.has(category.id)) continue;
-
     const node = categoryMap.get(category.id);
+    const parent = categoryMap.get(category.parentId);
 
-    if (
-      node.parentId !== null &&
-      categoryMap.has(node.parentId) &&
-      visibleIds.has(node.parentId)
-    ) {
-      categoryMap
-        .get(node.parentId)
-        .children.push(node);
+    if (parent && parent.id !== node.id) {
+      parent.children.push(node);
     } else {
       roots.push(node);
     }
   }
 
-  function sortTree(nodes) {
-    nodes.sort(
-      (a, b) =>
-        a.sortOrder - b.sortOrder ||
-        a.title.localeCompare(b.title, "fa")
-    );
-
-    nodes.forEach((node) => {
-      sortTree(node.children);
-    });
-  }
+  const sortTree = (nodes) => {
+    nodes.sort(compareCategories);
+    nodes.forEach((node) => sortTree(node.children));
+  };
 
   sortTree(roots);
 
-  return roots;
-}
+  const result = [];
+  const visited = new Set();
 
-// نمایش بازگشتی زیر‌دسته‌ها
-function CategoryChildren({ categories, depth = 0 }) {
-  if (!categories?.length) return null;
+  const append = (node, depth = 0) => {
+    if (!node || visited.has(node.id)) return;
 
-  return (
-    <ul
-      className={
-        depth === 0
-          ? "mt-4 space-y-2 border-t border-zinc-200 pt-4 dark:border-zinc-800"
-          : "mr-3 mt-2 space-y-2 border-r border-zinc-200 pr-3 dark:border-zinc-700"
+    visited.add(node.id);
+
+    result.push({
+      ...node,
+      depth,
+      parentTitle:
+        node.parentId != null
+          ? categoryMap.get(node.parentId)?.title ?? null
+          : null,
+    });
+
+    for (const child of node.children) {
+      append(child, depth + 1);
+    }
+  };
+
+  roots.forEach((root) => append(root));
+
+  // Defensive fallback for legacy records with broken/cyclic parent links.
+  // Admin validation prevents creating new cycles, but old records should
+  // still remain visible rather than silently disappearing.
+  [...categoryMap.values()]
+    .sort(compareCategories)
+    .forEach((category) => {
+      if (!visited.has(category.id)) {
+        append(category);
       }
-    >
-      {categories.map((category) => (
-        <li key={category.id}>
-          <Link
-            href={`/category/${encodeURIComponent(category.slug)}`}
-            className="
-              group/link flex items-center justify-between
-              rounded-lg px-2 py-1.5
-              text-sm text-zinc-600
-              transition-colors
-              hover:bg-zinc-100
-              hover:text-[var(--color-accent)]
-              dark:text-zinc-400
-              dark:hover:bg-zinc-800
-            "
-          >
-            <span>{category.title}</span>
-            <span
-              aria-hidden="true"
-              className="
-                text-xs opacity-0 transition-opacity
-                group-hover/link:opacity-100
-              "
-            >
-              ←
-            </span>
-          </Link>
+    });
 
-          {category.children.length > 0 && (
-            <CategoryChildren
-              categories={category.children}
-              depth={depth + 1}
-            />
-          )}
-        </li>
-      ))}
-    </ul>
-  );
+  return result;
 }
 
 export default async function CategorySection() {
-  const [categories, productGroups] = await Promise.all([
-    prisma.category.findMany({
-      where: {
-        isActive: true,
-      },
-      select: {
-        id: true,
-        title: true,
-        slug: true,
-        description: true,
-        icon: true,
-        parentId: true,
-        sortOrder: true,
-      },
-      orderBy: [
-        { sortOrder: "asc" },
-        { title: "asc" },
-      ],
-    }),
+  const categories = await prisma.category.findMany({
+    where: {
+      isActive: true,
+    },
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+      icon: true,
+      parentId: true,
+      sortOrder: true,
+    },
+    orderBy: [
+      { sortOrder: "asc" },
+      { title: "asc" },
+    ],
+  });
 
-    prisma.product.groupBy({
-      by: ["categoryId"],
-      where: {
-        isPublished: true,
-        deletedAt: null,
-      },
-    }),
-  ]);
+  const categoryList = buildCategoryList(categories);
 
-  if (categories.length === 0 || productGroups.length === 0) {
-    return null;
-  }
-
-  const productCategoryIds = productGroups.map(
-    (item) => item.categoryId
-  );
-
-  const categoryTree = buildCategoryTree(
-    categories,
-    productCategoryIds
-  );
-
-  if (categoryTree.length === 0) return null;
+  if (categoryList.length === 0) return null;
 
   return (
-    <section className="py-10">
-      <div className="mb-8">
-        <h2 className="section-title">
-          دسته‌بندی‌ها
-        </h2>
+    <section className="py-8 sm:py-10">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
+        <div>
+          <h2 className="section-title">
+            دسته‌بندی‌ها
+          </h2>
 
-        <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
-          سریع‌تر محصول مورد نظر خودت را پیدا کن
-        </p>
+          <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
+            دسته‌بندی مورد نظرت را برای مشاهده کالاها انتخاب کن
+          </p>
+        </div>
+
+        <span className="rounded-full bg-[var(--color-surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-muted)]">
+          {categoryList.length.toLocaleString("fa-IR")} دسته‌بندی فعال
+        </span>
       </div>
 
       <div
         className="
-          grid grid-cols-1 gap-5
-          sm:grid-cols-2
-          lg:grid-cols-3
-          xl:grid-cols-4
+          grid grid-cols-2 gap-3
+          sm:grid-cols-3 sm:gap-4
+          lg:grid-cols-4
+          xl:grid-cols-5
         "
       >
-        {categoryTree.map((category) => {
-          const iconName = normalizeIconName(
-            category.icon
-          );
+        {categoryList.map((category) => {
+          const iconName = normalizeIconName(category.icon);
 
           return (
-            <article
+            <Link
               key={category.id}
+              href={`/category/${encodeURIComponent(category.slug)}`}
+              title={category.title}
               className="
-                card flex h-full flex-col p-5
-                transition-all duration-300
-                hover:-translate-y-1
+                group flex h-28 min-w-0 items-center gap-3
+                rounded-2xl border border-[var(--color-border)]
+                bg-[var(--color-surface)] p-3
+                transition-colors duration-200
                 hover:border-[var(--color-accent)]
-                hover:shadow-lg
-                hover:shadow-[var(--color-accent)]/10
+                hover:bg-[var(--color-surface-2)]
+                focus-visible:outline-none
+                focus-visible:ring-2
+                focus-visible:ring-[var(--color-accent)]
+                sm:gap-3.5 sm:p-4
               "
             >
-              <Link
-                href={`/category/${encodeURIComponent(category.slug)}`}
-                className="group flex items-center gap-4"
+              <span
+                className="
+                  flex h-11 w-11 shrink-0 items-center justify-center
+                  rounded-xl bg-zinc-100
+                  transition-colors duration-200
+                  group-hover:bg-[var(--color-accent)]
+                  dark:bg-[var(--color-accent)]/10
+                  sm:h-12 sm:w-12
+                "
               >
+                <DynamicIcon
+                  name={iconName}
+                  size={25}
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                  className="
+                    text-zinc-700
+                    transition-colors duration-200
+                    group-hover:text-white
+                    dark:text-[var(--color-accent)]
+                  "
+                />
+              </span>
+
+              <span className="flex min-w-0 flex-1 flex-col justify-center">
                 <span
                   className="
-                    flex h-14 w-14 shrink-0
-                    items-center justify-center
-                    rounded-2xl bg-zinc-100
-                    transition-all duration-300
-                    group-hover:bg-[var(--color-accent)]
-                    dark:bg-[var(--color-accent)]/10
+                    line-clamp-2 min-h-10
+                    text-sm font-bold leading-5
+                    text-zinc-800
+                    transition-colors
+                    group-hover:text-[var(--color-accent)]
+                    dark:text-zinc-100
                   "
                 >
-                  <DynamicIcon
-                    name={iconName}
-                    size={30}
-                    strokeWidth={1.8}
-                    aria-hidden="true"
-                    className="
-                      text-zinc-700
-                      transition-colors duration-300
-                      group-hover:text-white
-                      dark:text-[var(--color-accent)]
-                    "
-                  />
+                  {category.title}
                 </span>
 
-                <span className="min-w-0">
-                  <span
-                    className="
-                      block font-bold
-                      text-zinc-800
-                      transition-colors
-                      group-hover:text-[var(--color-accent)]
-                      dark:text-zinc-100
-                    "
-                  >
-                    {category.title}
-                  </span>
-
-                  <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">
-                    مشاهده محصولات
-                  </span>
+                <span className="mt-1 block truncate text-[11px] leading-4 text-zinc-500 dark:text-zinc-400">
+                  {category.parentTitle
+                    ? `زیر‌دسته ${category.parentTitle}`
+                    : "دسته اصلی"}
                 </span>
-              </Link>
-
-              {category.description && (
-                <p className="mt-3 text-xs leading-6 text-zinc-500 dark:text-zinc-400">
-                  {category.description}
-                </p>
-              )}
-
-              {category.children.length > 0 && (
-                <div className="mt-auto">
-                  <CategoryChildren
-                    categories={category.children}
-                  />
-                </div>
-              )}
-            </article>
+              </span>
+            </Link>
           );
         })}
       </div>
