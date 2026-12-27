@@ -166,11 +166,9 @@ export default function CategoryCarousel({ categories = [] }) {
         ))}
       </Swiper>
 
-      <div className="mt-4 flex items-center justify-center gap-1.5 sm:hidden">
-        <span className="h-1.5 w-8 rounded-full bg-orange-500/80" />
-        <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-border)]" />
-        <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-border)]" />
-      </div>
+      <p className="mt-4 text-center text-[10px] text-[var(--color-text-muted)] sm:hidden">
+        برای دیدن دسته‌های بعدی، به چپ بکشید.
+      </p>
     </section>
   );
 }
