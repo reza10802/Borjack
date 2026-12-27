@@ -15,6 +15,11 @@ import {
   calculateProductPricing,
   PricingError,
 } from "@/lib/pricing";
+import {
+  normalizeVariantPayload,
+  syncProductVariants,
+  ProductVariantInputError,
+} from "@/lib/product-variants";
 
 const MAX_PRODUCT_STOCK = 1_000_000;
 
@@ -676,20 +681,36 @@ export async function PATCH(req, { params }) {
       // ذخیره محصول
       // -------------------------------------------------------
 
-      const product = await tx.product.update({
+      let product = await tx.product.update({
         where: { id: productId },
         data: updateData,
         include: {
           category: {
-            select: {
-              id: true,
-              title: true,
-            },
+            select: { id: true, title: true },
           },
           images: true,
           specs: true,
+          variants: {
+            orderBy: [{ isDefault: "desc" }, { id: "asc" }],
+          },
         },
       });
+
+      if (has("variants")) {
+        const normalizedVariants = normalizeVariantPayload(body.variants, product);
+        await syncProductVariants(tx, productId, normalizedVariants);
+        product = await tx.product.findUnique({
+          where: { id: productId },
+          include: {
+            category: { select: { id: true, title: true } },
+            images: true,
+            specs: true,
+            variants: {
+              orderBy: [{ isDefault: "desc" }, { id: "asc" }],
+            },
+          },
+        });
+      }
 
       return {
         type: "UPDATED",
@@ -777,6 +798,10 @@ export async function PATCH(req, { params }) {
       message: error?.message,
       code: error?.code,
     });
+
+    if (error instanceof ProductVariantInputError) {
+      return errorResponse(error.message, error.status);
+    }
 
     if (error instanceof PricingError) {
       return errorResponse(error.message, 400);
