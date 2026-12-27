@@ -2530,10 +2530,10 @@ export default function AdminProductsPage() {
                     <button
                       type="button"
                       onClick={() => removeSpec(index)}
-                      aria-label="حذف مشخصه"
+                      aria-label="حذف"
                       className="inline-flex h-10 w-full items-center justify-center rounded-lg text-sm text-red-500 transition hover:bg-red-500/10 sm:w-10"
                     >
-                      حذف مشخصه
+                      حذف
                     </button>
                   </div>
                 ))}
