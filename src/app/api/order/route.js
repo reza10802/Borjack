@@ -65,6 +65,14 @@ const ORDER_PRODUCT_SELECT = {
   commissionPercent: true,
   discount: true,
   supplierId: true,
+  variants: {
+    where: { isActive: true },
+    select: {
+      id: true, sku: true, options: true, price: true, originalPrice: true,
+      basePrice: true, commissionPercent: true, discount: true,
+      stock: true, reservedStock: true, isDefault: true, isActive: true,
+    },
+  },
 };
 
 function getAvailableStock(product) {
@@ -210,15 +218,24 @@ function getCartSnapshot(items) {
   return items
     .map((item) => ({
       productId: item.productId,
+      variantId: item.variantId ?? item.variant?.id ?? null,
+      variantSku: item.variant?.sku ?? null,
+      variantOptions: item.variant?.options ?? {},
       quantity: item.quantity,
       ...getProductFinancialSnapshot(item.product),
     }))
-    .sort((a, b) => a.productId - b.productId);
+    .sort((a, b) =>
+      a.productId - b.productId ||
+      Number(a.variantId || 0) - Number(b.variantId || 0)
+    );
 }
 
 function getOrderItemSnapshot(item) {
   return {
     productId: item.productId,
+    variantId: item.variantId ?? null,
+    variantSkuAtPurchase: item.variantSkuAtPurchase ?? null,
+    variantOptionsAtPurchase: item.variantOptionsAtPurchase ?? null,
     quantity: item.quantity,
     supplierId: item.supplierId ?? null,
     price: Number(item.price),
@@ -658,6 +675,9 @@ function createOrderItemData(product, item, orderId) {
     orderId,
 
     productId: item.productId,
+    variantId: item.variantId ?? item.variant?.id ?? null,
+    variantSkuAtPurchase: item.variant?.sku ?? null,
+    variantOptionsAtPurchase: item.variant?.options ?? {},
     quantity: item.quantity,
 
     price: financial.price,
@@ -705,11 +725,12 @@ async function createOrderItemsAndFulfillments(
   const createdOrderItems = [];
 
   const sortedCartItems = [...cartItems].sort(
-    (a, b) => a.productId - b.productId
+    (a, b) => a.productId - b.productId ||
+      Number(a.variantId || 0) - Number(b.variantId || 0)
   );
 
   for (const item of sortedCartItems) {
-    const product = productMap.get(item.productId);
+    const product = item.product || productMap.get(item.productId);
 
     if (!product) {
       throw new Error(
@@ -727,6 +748,7 @@ async function createOrderItemsAndFulfillments(
       select: {
         id: true,
         productId: true,
+        variantId: true,
         quantity: true,
         supplierId: true,
       },
@@ -838,11 +860,35 @@ async function getFreshProducts(tx, productIds) {
   });
 }
 
+function mergeFreshProductWithVariant(cartItem, baseProduct) {
+  if (!baseProduct) return { variant: null, product: null };
+  const variant = (baseProduct.variants || []).find(
+    (item) => item.id === cartItem.variantId && item.isActive
+  );
+  if (!variant) return { variant: null, product: baseProduct };
+  return {
+    variant,
+    product: {
+      ...baseProduct,
+      price: variant.price,
+      originalPrice: variant.originalPrice,
+      basePrice: variant.basePrice,
+      commissionPercent: variant.commissionPercent,
+      discount: variant.discount,
+      stock: variant.stock,
+      reservedStock: variant.reservedStock,
+      variantId: variant.id,
+      variantSku: variant.sku,
+      variantOptions: variant.options,
+    },
+  };
+}
+
 function calculateProductSubtotal(cartItems, productMap) {
   let subtotal = 0;
 
   for (const item of cartItems) {
-    const product = productMap.get(item.productId);
+    const product = item.product || productMap.get(item.productId);
 
     if (!product) {
       throw new Error(
@@ -1078,16 +1124,34 @@ export async function POST(req) {
     const { province, city } = location;
 
     // دریافت سبد خرید واقعی از دیتابیس
-    const cartItems = await prisma.cartItem.findMany({
+    const rawCartItems = await prisma.cartItem.findMany({
       where: {
         userId: user.id,
       },
-
       include: {
-        product: {
-          select: ORDER_PRODUCT_SELECT,
-        },
+        product: { select: ORDER_PRODUCT_SELECT },
+        variant: true,
       },
+    });
+
+    const cartItems = rawCartItems.map((item) => {
+      if (!item.product || !item.variant) return item;
+      return {
+        ...item,
+        product: {
+          ...item.product,
+          price: item.variant.price,
+          originalPrice: item.variant.originalPrice,
+          basePrice: item.variant.basePrice,
+          commissionPercent: item.variant.commissionPercent,
+          discount: item.variant.discount,
+          stock: item.variant.stock,
+          reservedStock: item.variant.reservedStock,
+          variantId: item.variant.id,
+          variantSku: item.variant.sku,
+          variantOptions: item.variant.options,
+        },
+      };
     });
 
     if (!cartItems.length) {
@@ -1468,10 +1532,13 @@ export async function POST(req) {
             freshProducts
           );
 
-          const freshCartItems = cartItems.map((item) => ({
-            ...item,
-            product: freshProductMap.get(item.productId),
-          }));
+          const freshCartItems = cartItems.map((item) => {
+            const merged = mergeFreshProductWithVariant(
+              item,
+              freshProductMap.get(item.productId)
+            );
+            return { ...item, variant: merged.variant, product: merged.product };
+          });
 
           for (const item of freshCartItems) {
             const product = item.product;
@@ -1741,10 +1808,13 @@ export async function POST(req) {
           freshProducts
         );
 
-        const freshCartItems = cartItems.map((item) => ({
-          ...item,
-          product: freshProductMap.get(item.productId),
-        }));
+        const freshCartItems = cartItems.map((item) => {
+          const merged = mergeFreshProductWithVariant(
+            item,
+            freshProductMap.get(item.productId)
+          );
+          return { ...item, variant: merged.variant, product: merged.product };
+        });
 
         for (const item of freshCartItems) {
           const product = item.product;
