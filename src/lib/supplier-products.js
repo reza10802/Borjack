@@ -24,6 +24,11 @@ export const PRODUCT_LIST_SELECT = {
   createdAt: true,
   updatedAt: true,
 
+  variants: {
+    where: { isActive: true, isDefault: false },
+    select: { id: true },
+  },
+
   category: {
     select: {
       id: true,
