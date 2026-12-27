@@ -32,7 +32,7 @@ const phoneContacts = [
 
 async function getFooterCategories() {
   try {
-    return await prisma.category.findMany({
+    const categories = await prisma.category.findMany({
       where: {
         isActive: true,
       },
@@ -40,12 +40,34 @@ async function getFooterCategories() {
         id: true,
         title: true,
         slug: true,
+        parentId: true,
         sortOrder: true,
       },
       orderBy: [
         { sortOrder: "asc" },
         { title: "asc" },
       ],
+    });
+
+    const categoryMap = new Map(
+      categories.map((category) => [category.id, category])
+    );
+
+    // Do not link an active child whose parent chain is inactive or broken.
+    return categories.filter((category) => {
+      const visited = new Set();
+      let current = category;
+
+      while (current) {
+        if (visited.has(current.id)) return false;
+        visited.add(current.id);
+
+        if (current.parentId == null) return true;
+
+        current = categoryMap.get(current.parentId);
+      }
+
+      return false;
     });
   } catch (error) {
     console.error("Failed to load footer categories:", error);
