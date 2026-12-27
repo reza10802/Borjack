@@ -1546,6 +1546,13 @@ export async function POST(req) {
           for (const item of freshCartItems) {
             const product = item.product;
 
+            if (item.variantId && !item.variant) {
+              return {
+                type: "VARIANT_CHANGED",
+                productId: item.productId,
+              };
+            }
+
             if (
               !product ||
               item.quantity > getAvailableStock(product)
@@ -1750,6 +1757,7 @@ export async function POST(req) {
 
       if (
         updateResult.type === "STOCK_CHANGED" ||
+        updateResult.type === "VARIANT_CHANGED" ||
         updateResult.type === "PRICE_CHANGED" ||
         updateResult.type === "TOTAL_CHANGED" ||
         updateResult.type === "SELLER_CHANGED" ||
@@ -1758,7 +1766,7 @@ export async function POST(req) {
         return NextResponse.json(
           {
             error:
-              "موجودی، قیمت یا اطلاعات فروشنده یکی از کالاها تغییر کرده است. لطفاً سبد خرید را تازه‌سازی و دوباره بررسی کنید.",
+              "تنوع، موجودی، قیمت یا اطلاعات فروشنده یکی از کالاها تغییر کرده است. لطفاً سبد خرید را تازه‌سازی و دوباره بررسی کنید.",
             productId: updateResult.productId,
           },
           { status: 409 },
@@ -1823,6 +1831,13 @@ export async function POST(req) {
         for (const item of freshCartItems) {
           const product = item.product;
 
+          if (item.variantId && !item.variant) {
+            return {
+              type: "VARIANT_CHANGED",
+              productId: item.productId,
+            };
+          }
+
           if (
             !product ||
             item.quantity > getAvailableStock(product)
@@ -1838,7 +1853,8 @@ export async function POST(req) {
 
           const oldProduct = cartItems.find(
             (cartItem) =>
-              cartItem.productId === item.productId
+              cartItem.productId === item.productId &&
+              cartItem.variantId === item.variantId
           )?.product;
 
           if (
