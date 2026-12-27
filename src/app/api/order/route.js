@@ -234,8 +234,8 @@ function getOrderItemSnapshot(item) {
   return {
     productId: item.productId,
     variantId: item.variantId ?? null,
-    variantSkuAtPurchase: item.variantSkuAtPurchase ?? null,
-    variantOptionsAtPurchase: item.variantOptionsAtPurchase ?? null,
+    variantSku: item.variantSkuAtPurchase ?? null,
+    variantOptions: item.variantOptionsAtPurchase ?? {},
     quantity: item.quantity,
     supplierId: item.supplierId ?? null,
     price: Number(item.price),
@@ -487,7 +487,10 @@ function hasSameSellerGroups(first, second) {
 function isSameCheckout(order, data) {
   const oldItems = order.items
     .map(getOrderItemSnapshot)
-    .sort((a, b) => a.productId - b.productId);
+    .sort((a, b) =>
+      a.productId - b.productId ||
+      Number(a.variantId || 0) - Number(b.variantId || 0)
+    );
 
   const newItems = getCartSnapshot(data.cartItems);
 
