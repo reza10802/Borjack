@@ -404,7 +404,7 @@ export default function ProductPage({ product }) {
                                 className="absolute inset-0 cursor-zoom-in"
                             >
                                 <SafeImage
-                                    src={gallery[selectedImage].url}
+                                    src={currentImageUrl}
                                     alt={product.title}
                                     fill
                                     loading={selectedImage === 0 ? "eager" : "lazy"}
