@@ -23,9 +23,9 @@ export default function Home() {
     <div className="container-page py-6">
       <HeroSlider />
 
-      <CategorySection />
-
       <BrandBanners />
+
+      <CategorySection />
 
       <SpecialOffers />
 
