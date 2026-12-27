@@ -40,7 +40,7 @@ export default function CartPage() {
 
   const total = cartItems.reduce(
     (sum, item) =>
-      sum + Number(item.product.price) * item.quantity,
+      sum + Number(item.variant?.price ?? item.product.price) * item.quantity,
     0
   );
 
@@ -167,7 +167,7 @@ export default function CartPage() {
               )}`;
 
               const productImage = safeImageSrc(
-                product.images?.[0]?.url || product.image
+                item.variant?.image || product.images?.[0]?.url || product.image
               );
 
               return (
@@ -207,10 +207,15 @@ export default function CartPage() {
                       >
                         {product.title}
                       </Link>
+                      {item.variant?.options && Object.keys(item.variant.options).length > 0 && (
+                        <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                          {Object.entries(item.variant.options).map(([name, value]) => name + ": " + value).join(" / ")}
+                        </p>
+                      )}
 
                       <button
                         type="button"
-                        onClick={() => removeItem(item.productId)}
+                        onClick={() => removeItem(item.variantId ?? item.productId)}
                         aria-label={`حذف ${product.title} از سبد خرید`}
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[var(--color-text-muted)] transition hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/30"
                       >
@@ -236,7 +241,7 @@ export default function CartPage() {
                           type="button"
                           onClick={() =>
                             updateQuantity(
-                              item.productId,
+                              item.variantId ?? item.productId,
                               item.quantity - 1
                             )
                           }
@@ -254,7 +259,7 @@ export default function CartPage() {
                           type="button"
                           onClick={() =>
                             updateQuantity(
-                              item.productId,
+                              item.variantId ?? item.productId,
                               item.quantity + 1
                             )
                           }
@@ -269,7 +274,7 @@ export default function CartPage() {
                       <div className="min-w-0">
                         <p className="whitespace-nowrap text-sm font-black text-[var(--color-primary)] dark:text-[var(--color-accent)] sm:text-base">
                           {(
-                            Number(product.price) * item.quantity
+                            Number(item.variant?.price ?? product.price) * item.quantity
                           ).toLocaleString("fa-IR")}{" "}
                           تومان
                         </p>
@@ -277,7 +282,7 @@ export default function CartPage() {
                         {item.quantity > 1 && (
                           <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
                             هر عدد{" "}
-                            {Number(product.price).toLocaleString("fa-IR")}{" "}
+                            {Number(item.variant?.price ?? product.price).toLocaleString("fa-IR")}{" "}
                             تومان
                           </p>
                         )}
