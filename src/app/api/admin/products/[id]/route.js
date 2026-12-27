@@ -617,6 +617,18 @@ export async function PATCH(req, { params }) {
         return { type: "INVALID_RESERVED_STOCK" };
       }
 
+      const activeSelectableVariantCount = await tx.productVariant.count({
+        where: { productId, isActive: true, isDefault: false },
+      });
+
+      if (hasStock && activeSelectableVariantCount > 0) {
+        if (!isFullEdit && !hasPricingChange) {
+          return { type: "VARIANT_STOCK_MANAGED" };
+        }
+        // Variant-specific inventory is saved by the variants API.
+        delete updateData.stock;
+      }
+
       // موجودی کل نباید از تعداد رزروشده کمتر شود.
       if (
         hasStock &&
@@ -711,6 +723,13 @@ export async function PATCH(req, { params }) {
     if (result.type === "BASE_PRICE_REQUIRED") {
       return errorResponse(
         "این محصول هنوز قیمت پایه ندارد. برای تغییر قیمت آن ابتدا قیمت پایه تأمین‌کننده را وارد کنید.",
+        409,
+      );
+    }
+
+    if (result.type === "VARIANT_STOCK_MANAGED") {
+      return errorResponse(
+        "این محصول تنوع قابل انتخاب دارد؛ موجودی را در بخش تنوع‌های محصول و برای هر ترکیب جداگانه ویرایش کنید.",
         409,
       );
     }
