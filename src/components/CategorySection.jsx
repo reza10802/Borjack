@@ -174,10 +174,9 @@ export default async function CategorySection() {
 
       <div
         className="
-          grid grid-cols-2 gap-3
-          sm:grid-cols-3 sm:gap-4
-          lg:grid-cols-4
-          xl:grid-cols-5
+          grid grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-3
+          sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))] sm:gap-4
+          2xl:grid-cols-[repeat(auto-fit,minmax(210px,1fr))]
         "
       >
         {categoryList.map((category) => {
@@ -189,7 +188,7 @@ export default async function CategorySection() {
               href={`/category/${encodeURIComponent(category.slug)}`}
               title={category.title}
               className="
-                group flex h-28 min-w-0 items-center gap-3
+                group flex h-[108px] min-w-0 items-center gap-3 sm:h-28 2xl:h-[116px]
                 rounded-2xl border border-[var(--color-border)]
                 bg-[var(--color-surface)] p-3
                 transition-colors duration-200
