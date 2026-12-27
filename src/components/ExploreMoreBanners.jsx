@@ -4,14 +4,14 @@ import Link from "next/link";
 const banners = [
   {
     id: "home",
-    image: "/images/banners/borjak-home-lifestyle.svg",
+    image: "/images/banners/borjak-home-lifestyle.webp",
     alt: "تصویر لوازم خانه و آشپزخانه با سبک بصری برجک",
     eyebrow: "خانه و سبک زندگی",
     title: "برای خانه‌ای دلنشین‌تر",
     description: "از لوازم خانه تا ابزارهای روزمره، محصولات کاربردی را در برجک پیدا کن.",
     cta: "مشاهده محصولات",
     href: "/search",
-    theme: "dark",
+    theme: "light",
   },
   {
     id: "digital",
@@ -53,7 +53,8 @@ export default function ExploreMoreBanners() {
             className={[
               "group relative isolate min-h-[230px] overflow-hidden",
               "rounded-3xl border border-[var(--color-border)]",
-              "bg-[var(--color-surface-2)] shadow-sm",
+              "shadow-sm",
+              banner.theme === "dark" ? "bg-[#111b32]" : "bg-[#fff8ef]",
               "transition duration-300 hover:-translate-y-0.5",
               "hover:shadow-lg sm:min-h-[270px] lg:min-h-[292px]",
             ].join(" ")}
@@ -64,7 +65,7 @@ export default function ExploreMoreBanners() {
               fill
               unoptimized
               sizes="(min-width: 1024px) 50vw, 100vw"
-              className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
+              className="absolute inset-0 -z-20 h-full w-full object-contain object-center sm:object-cover"
             />
 
             <div
@@ -100,8 +101,8 @@ export default function ExploreMoreBanners() {
                 <p
                   className={
                     banner.theme === "dark"
-                      ? "mt-2 text-xs leading-6 text-white/75 sm:text-sm sm:leading-7"
-                      : "mt-2 text-xs leading-6 text-slate-600 sm:text-sm sm:leading-7"
+                      ? "mt-2 hidden text-xs leading-6 text-white/75 sm:block sm:text-sm sm:leading-7"
+                      : "mt-2 hidden text-xs leading-6 text-slate-600 sm:block sm:text-sm sm:leading-7"
                   }
                 >
                   {banner.description}
@@ -111,8 +112,8 @@ export default function ExploreMoreBanners() {
                   href={banner.href}
                   className={
                     banner.theme === "dark"
-                      ? "mt-4 inline-flex min-h-10 items-center justify-center rounded-full bg-[var(--color-accent)] px-4 py-2 text-xs font-bold text-white shadow-lg shadow-black/15 transition hover:brightness-110 sm:px-5 sm:text-sm"
-                      : "mt-4 inline-flex min-h-10 items-center justify-center rounded-full border border-orange-500/35 bg-white/90 px-4 py-2 text-xs font-bold text-orange-700 shadow-sm transition hover:bg-orange-500 hover:text-white sm:px-5 sm:text-sm"
+                      ? "mt-3 inline-flex min-h-10 sm:mt-4 items-center justify-center rounded-full bg-[var(--color-accent)] px-4 py-2 text-xs font-bold text-white shadow-lg shadow-black/15 transition hover:brightness-110 sm:px-5 sm:text-sm"
+                      : "mt-3 inline-flex min-h-10 sm:mt-4 items-center justify-center rounded-full border border-orange-500/35 bg-white/90 px-4 py-2 text-xs font-bold text-orange-700 shadow-sm transition hover:bg-orange-500 hover:text-white sm:px-5 sm:text-sm"
                   }
                 >
                   {banner.cta}
