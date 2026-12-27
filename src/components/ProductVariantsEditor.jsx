@@ -58,11 +58,23 @@ export default function ProductVariantsEditor({
   onChange,
   defaultBasePrice = "",
   defaultDiscount = "0",
+  availableAttributes = [],
 }) {
   const state = value || { enabled: false, options: [], items: [] };
   const enabled = state.enabled === true;
   const options = Array.isArray(state.options) ? state.options : [];
   const items = Array.isArray(state.items) ? state.items : [];
+  const normalizedAvailableAttributes = [...new Map(
+    (Array.isArray(availableAttributes) ? availableAttributes : [])
+      .map((name) => [String(name || "").trim().toLocaleLowerCase("fa"), String(name || "").trim()])
+      .filter(([key, name]) => key && name)
+  ).values()];
+  const availableKeys = new Set(
+    normalizedAvailableAttributes.map((name) => name.toLocaleLowerCase("fa"))
+  );
+  const unsupportedOptions = options.filter(
+    (option) => !availableKeys.has(String(option.name || "").trim().toLocaleLowerCase("fa"))
+  );
 
   const totalCombinations = useMemo(() => {
     if (!options.length || options.some((option) => !option.name?.trim() || !option.values?.length)) return 0;
@@ -81,14 +93,20 @@ export default function ProductVariantsEditor({
     });
   };
 
-  const addOption = (preset) => {
-    const defaults = {
-      color: { name: "رنگ", values: ["مشکی", "سفید"] },
-      size: { name: "سایز", values: ["S", "M", "L", "XL"] },
-      custom: { name: "", values: [] },
-    };
-    if (options.length >= 5) return;
-    updateOptions([...options, defaults[preset]]);
+  const addOption = (name) => {
+    if (
+      options.length >= 5 ||
+      options.some((item) => item.name.toLocaleLowerCase("fa") === name.toLocaleLowerCase("fa"))
+    ) return;
+
+    const normalized = name.toLocaleLowerCase("fa");
+    const values = normalized.includes("رنگ")
+      ? ["مشکی", "سفید"]
+      : normalized.includes("سایز") || normalized.includes("اندازه")
+        ? ["S", "M", "L", "XL"]
+        : [];
+
+    updateOptions([...options, { name, values }]);
   };
 
   const updateVariant = (index, field, fieldValue) => {
@@ -110,7 +128,7 @@ export default function ProductVariantsEditor({
             تنوع‌های قابل انتخاب
           </h3>
           <p className="mt-1 text-xs leading-6 text-[var(--color-text-muted)]">
-            فقط ویژگی‌هایی را فعال کن که مشتری واقعاً باید هنگام خرید انتخاب کند.
+            ویژگی‌های قابل استفاده از تنظیمات دسته‌بندی می‌آیند؛ مقادیر هر ویژگی را برای همین کالا تعریف کن.
             مشخصات فنی معمولی را در بخش مشخصات فنی ثبت کن.
           </p>
         </div>
@@ -118,6 +136,7 @@ export default function ProductVariantsEditor({
           <input
             type="checkbox"
             checked={enabled}
+            disabled={!enabled && normalizedAvailableAttributes.length === 0}
             onChange={(event) => {
               if (event.target.checked) {
                 onChange({ enabled: true, options, items });
@@ -133,21 +152,33 @@ export default function ProductVariantsEditor({
 
       {!enabled ? (
         <div className="rounded-xl bg-[var(--color-surface-2)] p-4 text-sm leading-7 text-[var(--color-text-muted)]">
-          تنوعی برای این محصول تعریف نشده است. مشتری مستقیماً همین محصول را به سبد خرید اضافه می‌کند.
+          {normalizedAvailableAttributes.length
+            ? "در صورت نیاز، تنوع را فعال کن و از ویژگی‌های تعریف‌شده برای این دسته استفاده کن."
+            : "برای این دسته هنوز ویژگی قابل انتخاب تعریف نشده است. مدیر می‌تواند در مدیریت دسته‌بندی‌ها ویژگی‌هایی مثل رنگ، سایز یا ظرفیت اضافه کند."}
         </div>
       ) : (
         <>
           <div className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => addOption("color")} disabled={options.some((item) => item.name === "رنگ")} className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs hover:border-[var(--color-accent)] disabled:opacity-40">
-                + رنگ
-              </button>
-              <button type="button" onClick={() => addOption("size")} disabled={options.some((item) => item.name === "سایز")} className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs hover:border-[var(--color-accent)] disabled:opacity-40">
-                + سایز
-              </button>
-              <button type="button" onClick={() => addOption("custom")} className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs hover:border-[var(--color-accent)] disabled:opacity-40" disabled={options.length >= 5}>
-                + ویژگی دلخواه
-              </button>
+            <div>
+              <p className="mb-2 text-xs text-[var(--color-text-muted)]">
+                ویژگی‌های مجاز این دسته
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {normalizedAvailableAttributes.map((name) => {
+                  const exists = options.some((item) => item.name.toLocaleLowerCase("fa") === name.toLocaleLowerCase("fa"));
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => addOption(name)}
+                      disabled={exists || options.length >= 5}
+                      className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs hover:border-[var(--color-accent)] disabled:opacity-40"
+                    >
+                      {exists ? "✓ " : "+ "}{name}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {options.length === 0 && (
@@ -158,16 +189,12 @@ export default function ProductVariantsEditor({
 
             {options.map((option, index) => (
               <div key={index} className="grid gap-3 rounded-xl border border-[var(--color-border)] p-3 sm:grid-cols-[minmax(120px,0.8fr)_minmax(180px,2fr)_auto]">
-                <label className="block min-w-0">
-                  <span className="mb-1 block text-xs text-[var(--color-text-muted)]">نام ویژگی</span>
-                  <input
-                    value={option.name}
-                    onChange={(event) => updateOptions(options.map((item, i) => i === index ? { ...item, name: event.target.value } : item))}
-                    maxLength={60}
-                    placeholder="مثلاً ظرفیت"
-                    className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)]"
-                  />
-                </label>
+                <div className="block min-w-0">
+                  <span className="mb-1 block text-xs text-[var(--color-text-muted)]">ویژگی انتخاب‌شده</span>
+                  <div className="rounded-lg bg-[var(--color-surface-2)] px-3 py-2 text-sm font-medium text-[var(--color-text)]">
+                    {option.name}
+                  </div>
+                </div>
                 <label className="block min-w-0">
                   <span className="mb-1 block text-xs text-[var(--color-text-muted)]">مقادیر (با کاما جدا کن)</span>
                   <input
@@ -188,6 +215,12 @@ export default function ProductVariantsEditor({
               </div>
             ))}
           </div>
+
+          {unsupportedOptions.length > 0 && (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-6 text-amber-700 dark:text-amber-300">
+              ویژگی {unsupportedOptions.map((item) => "«" + item.name + "»").join("، ")} در تنظیمات فعلی این دسته مجاز نیست؛ تنظیم دسته‌بندی را اصلاح یا ویژگی را حذف کن.
+            </p>
+          )}
 
           <div className="rounded-lg bg-[var(--color-surface-2)] p-3 text-xs leading-6 text-[var(--color-text-muted)]">
             {totalCombinations > MAX_VARIANTS
