@@ -7,6 +7,7 @@ import {
   calculateProductPricing,
   PricingError,
 } from "@/lib/pricing";
+import { getCategoryVariantAttributes } from "@/lib/category-variant-attributes";
 import {
   normalizeVariantPayload,
   syncProductVariants,
@@ -388,7 +389,15 @@ export async function PATCH(req, { params }) {
       });
 
       if (has(body, "variants")) {
-        const normalizedVariants = normalizeVariantPayload(body.variants, product);
+        const allowedAttributes = await getCategoryVariantAttributes(
+          tx,
+          product.categoryId
+        );
+        const normalizedVariants = normalizeVariantPayload(
+          body.variants,
+          product,
+          allowedAttributes
+        );
         await syncProductVariants(tx, id, normalizedVariants);
         product = await tx.product.findUnique({
           where: { id },
