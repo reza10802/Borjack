@@ -366,6 +366,23 @@ export async function POST(req) {
             specs: true,
             variants: {
               orderBy: [{ isDefault: "desc" }, { id: "asc" }],
+              select: {
+                id: true,
+                optionKey: true,
+                options: true,
+                sku: true,
+                image: true,
+                basePrice: true,
+                price: true,
+                originalPrice: true,
+                discount: true,
+                stock: true,
+                reservedStock: true,
+                isDefault: true,
+                isActive: true,
+                createdAt: true,
+                updatedAt: true,
+              },
             },
           },
         });
