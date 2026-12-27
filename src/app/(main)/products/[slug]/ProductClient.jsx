@@ -540,7 +540,7 @@ export default function ProductPage({ product }) {
                         <div className="card p-6">
                             <div className="flex items-start justify-between gap-4">
                                 <div>
-                                    {product.discount > 0 && (
+                                    {displayedDiscount > 0 && (
                                         <div className="mb-1 flex items-center gap-2">
                                             <span className="rounded-lg bg-[var(--color-accent)] px-2 py-0.5 text-xs text-white">
                                                 {toPersianPrice(displayedDiscount)}% تخفیف
