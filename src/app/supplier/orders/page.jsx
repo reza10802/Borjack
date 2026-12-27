@@ -408,8 +408,22 @@ export default function SupplierOrdersPage() {
                                                     className="flex items-center justify-between gap-3 p-3"
                                                 >
                                                     <span className="min-w-0 text-sm font-medium">
-                                                        {item.orderItem?.product?.title ||
-                                                            "کالای سفارش"}
+                                                        <span className="block">
+                                                            {item.orderItem?.product?.title || "کالای سفارش"}
+                                                        </span>
+                                                        {item.orderItem?.variantOptionsAtPurchase &&
+                                                            Object.keys(item.orderItem.variantOptionsAtPurchase).length > 0 && (
+                                                                <span className="mt-1 block text-xs font-normal text-[var(--color-text-muted)]">
+                                                                    {Object.entries(item.orderItem.variantOptionsAtPurchase)
+                                                                        .map(([name, value]) => name + ": " + value)
+                                                                        .join(" / ")}
+                                                                </span>
+                                                            )}
+                                                        {item.orderItem?.variantSkuAtPurchase && (
+                                                            <span className="mt-1 block text-[10px] font-normal text-[var(--color-text-muted)]" dir="ltr">
+                                                                SKU: {item.orderItem.variantSkuAtPurchase}
+                                                            </span>
+                                                        )}
                                                     </span>
 
                                                     <span className="shrink-0 rounded-lg bg-[var(--background-app)] px-2.5 py-1 text-xs">
