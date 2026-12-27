@@ -42,15 +42,24 @@ function withAvailableStock(item, sellerKey) {
       : 0;
 
   const variant = item.variant
-    ? {
-        ...(({ reservedStock, ...rest }) => rest)(item.variant),
-        availableStock:
-          item.variant.isActive &&
-          Number.isSafeInteger(Number(item.variant.stock)) &&
-          Number.isSafeInteger(Number(item.variant.reservedStock))
-            ? Math.max(0, Number(item.variant.stock) - Number(item.variant.reservedStock))
-            : 0,
-      }
+    ? (() => {
+        const {
+          reservedStock: variantReservedStock,
+          basePrice: _basePrice,
+          commissionPercent: _commissionPercent,
+          ...publicVariant
+        } = item.variant;
+
+        return {
+          ...publicVariant,
+          availableStock:
+            item.variant.isActive &&
+            Number.isSafeInteger(Number(item.variant.stock)) &&
+            Number.isSafeInteger(Number(variantReservedStock))
+              ? Math.max(0, Number(item.variant.stock) - Number(variantReservedStock))
+              : 0,
+        };
+      })()
     : null;
 
   return {
