@@ -7,6 +7,11 @@ import {
   calculateProductPricing,
   PricingError,
 } from "@/lib/pricing";
+import {
+  normalizeVariantPayload,
+  syncProductVariants,
+  ProductVariantInputError,
+} from "@/lib/product-variants";
 
 const notFound = () =>
   NextResponse.json({ error: "محصول پیدا نشد" }, { status: 404 });
@@ -192,7 +197,11 @@ export async function PATCH(req, { params }) {
           discount: finalDiscount,
         });
       } catch (error) {
-        if (error instanceof PricingError) {
+        if (error instanceof ProductVariantInputError) {
+      return badRequest(error.message, error.status);
+    }
+
+    if (error instanceof PricingError) {
           return badRequest(error.message);
         }
 
@@ -348,11 +357,20 @@ export async function PATCH(req, { params }) {
           oldProduct.isPublished;
       }
 
-      const product = await tx.product.update({
+      let product = await tx.product.update({
         where: { id },
         data: updateData,
         select: PRODUCT_DETAIL_SELECT,
       });
+
+      if (has(body, "variants")) {
+        const normalizedVariants = normalizeVariantPayload(body.variants, product);
+        await syncProductVariants(tx, id, normalizedVariants);
+        product = await tx.product.findUnique({
+          where: { id },
+          select: PRODUCT_DETAIL_SELECT,
+        });
+      }
 
       return {
         type: "UPDATED",
