@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Pagination from "@/components/pagination";
 import SearchInput from "@/components/SearchInput";
 import ProductVariantsEditor from "@/components/ProductVariantsEditor";
+import { resolveCategoryVariantAttributes } from "@/lib/category-variant-attributes";
 
 const FILTERS = [
   { value: "all", label: "همه" },
@@ -1455,6 +1456,7 @@ export default function SupplierProductsPage() {
             }))}
             defaultBasePrice={form.basePrice}
             defaultDiscount={form.discount}
+            availableAttributes={resolveCategoryVariantAttributes(categories, form.categoryId)}
           />
 
           <section className="rounded-xl border border-[var(--color-border)] p-4">
