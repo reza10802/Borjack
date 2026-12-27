@@ -1,3 +1,5 @@
+"use client";
+
 const STORAGE_KEY = "guest_cart";
 
 export function getGuestCart() {
@@ -15,19 +17,45 @@ function saveGuestCart(items) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
 }
 
-export function addToGuestCart(product, quantity = 1, maxQuantity = 20) {
+function getVariantIdentity(productId, variantId) {
+  return String(variantId ?? "product-" + productId);
+}
+
+export function addToGuestCart(product, variant, quantity = 1, maxQuantity = 20) {
   const items = getGuestCart();
-  const existingIndex = items.findIndex((i) => i.productId === product.id);
+  const variantId =
+    variant?.id ?? product.variants?.find((item) => item.isDefault)?.id ?? null;
+  const identity = getVariantIdentity(product.id, variantId);
+  const existingIndex = items.findIndex(
+    (item) => getVariantIdentity(item.productId, item.variantId) === identity
+  );
+
+  const variantSnapshot = variant
+    ? {
+        id: variant.id,
+        sku: variant.sku || null,
+        options: variant.options || {},
+        image: variant.image || null,
+        price: Number(variant.price),
+        originalPrice: Number(variant.originalPrice),
+        discount: Number(variant.discount || 0),
+        stock: Number(variant.stock || 0),
+        availableStock: Number(variant.availableStock || 0),
+        isDefault: Boolean(variant.isDefault),
+      }
+    : null;
 
   if (existingIndex > -1) {
     items[existingIndex].quantity = Math.min(
       items[existingIndex].quantity + quantity,
-      maxQuantity,
+      maxQuantity
     );
   } else {
     items.push({
       productId: product.id,
+      variantId,
       quantity: Math.min(quantity, maxQuantity),
+      variant: variantSnapshot,
       product: {
         id: product.id,
         slug: product.slug,
@@ -43,16 +71,16 @@ export function addToGuestCart(product, quantity = 1, maxQuantity = 20) {
   return items;
 }
 
-export function updateGuestCartQuantity(productId, quantity, maxQuantity = 20) {
+export function updateGuestCartQuantity(variantId, quantity, maxQuantity = 20) {
   let items = getGuestCart();
 
   if (quantity < 1) {
-    items = items.filter((i) => i.productId !== productId);
+    items = items.filter((item) => item.variantId !== variantId);
   } else {
-    items = items.map((i) =>
-      i.productId === productId
-        ? { ...i, quantity: Math.min(quantity, maxQuantity) }
-        : i,
+    items = items.map((item) =>
+      item.variantId === variantId
+        ? { ...item, quantity: Math.min(quantity, maxQuantity) }
+        : item
     );
   }
 
@@ -60,8 +88,8 @@ export function updateGuestCartQuantity(productId, quantity, maxQuantity = 20) {
   return items;
 }
 
-export function removeFromGuestCart(productId) {
-  const items = getGuestCart().filter((i) => i.productId !== productId);
+export function removeFromGuestCart(variantId) {
+  const items = getGuestCart().filter((item) => item.variantId !== variantId);
   saveGuestCart(items);
   return items;
 }
