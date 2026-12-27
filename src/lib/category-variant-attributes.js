@@ -1,7 +1,7 @@
 const MAX_CATEGORY_VARIANT_ATTRIBUTES = 20;
 
 function normalizeAttributeName(value) {
-  return typeof value === "string" ? value.trim().replace(/\\s+/g, " ") : "";
+  return typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
 }
 
 function attributeKey(value) {
