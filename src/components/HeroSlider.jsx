@@ -23,9 +23,9 @@ const slides = [
     href: "/search",
     bg: "linear-gradient(135deg,#1E2640 0%,#2B365A 50%,#384876 100%)",
     badgeStyle: {
-      background: "rgba(180,120,255,0.25)",
-      color: "#d4a8ff",
-      border: "1px solid rgba(180,120,255,0.4)",
+      background: "rgba(249,115,22,0.2)",
+      color: "#ffd1ad",
+      border: "1px solid rgba(249,115,22,0.4)",
     },
   },
   {
@@ -37,9 +37,9 @@ const slides = [
     href: "/search",
     bg: "linear-gradient(135deg,#25304E 0%,#36466E 50%,#465B90 100%)",
     badgeStyle: {
-      background: "rgba(80,180,255,0.2)",
-      color: "#7acfff",
-      border: "1px solid rgba(80,180,255,0.35)",
+      background: "rgba(249,115,22,0.18)",
+      color: "#ffd1ad",
+      border: "1px solid rgba(249,115,22,0.35)",
     },
   },
   {
