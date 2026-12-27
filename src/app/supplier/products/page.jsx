@@ -896,6 +896,7 @@ export default function SupplierProductsPage() {
       description,
       stock,
       specs,
+      variants: form.variants || { enabled: false, options: [], items: [] },
     };
 
     const isEditing = Boolean(editingProductId);
@@ -926,24 +927,7 @@ export default function SupplierProductsPage() {
       }
 
 
-      const variantProductId = editingProductId ?? data.product?.id;
-      if (!variantProductId) {
-        setFormError("محصول ذخیره شد، اما شناسه آن برای ثبت تنوع‌ها دریافت نشد.");
-        return;
-      }
-      const variantsResponse = await fetch(
-        "/api/supplier/products/" + variantProductId + "/variants",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(form.variants || { enabled: false, options: [], items: [] }),
-        }
-      );
-      const variantsData = await variantsResponse.json().catch(() => ({}));
-      if (!variantsResponse.ok) {
-        setFormError("اطلاعات اصلی محصول ذخیره شد، اما تنوع‌ها ثبت نشدند: " + (variantsData.error || "خطای نامشخص"));
-        return;
-      }
+      // Product data and variants are committed atomically by the API.
 
       setForm(EMPTY_FORM);
       setShowForm(false);
