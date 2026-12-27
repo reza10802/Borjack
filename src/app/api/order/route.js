@@ -1558,7 +1558,8 @@ export async function POST(req) {
 
             const oldProduct = cartItems.find(
               (cartItem) =>
-                cartItem.productId === item.productId
+                cartItem.productId === item.productId &&
+                cartItem.variantId === item.variantId
             )?.product;
 
             if (
