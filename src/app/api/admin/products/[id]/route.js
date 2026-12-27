@@ -626,11 +626,16 @@ export async function PATCH(req, { params }) {
         where: { productId, isActive: true, isDefault: false },
       });
 
+      if (
+        activeSelectableVariantCount > 0 &&
+        (hasStock || hasPricingChange) &&
+        !has("variants")
+      ) {
+        return { type: "VARIANT_STOCK_MANAGED" };
+      }
+
       if (hasStock && activeSelectableVariantCount > 0) {
-        if (!isFullEdit && !hasPricingChange) {
-          return { type: "VARIANT_STOCK_MANAGED" };
-        }
-        // Variant-specific inventory is saved by the variants API.
+        // Variant-specific inventory is derived from the submitted combinations.
         delete updateData.stock;
       }
 
