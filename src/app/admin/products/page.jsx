@@ -17,6 +17,7 @@ import {
 } from "@heroicons/react/24/outline";
 import Image from "next/image";
 import ProductVariantsEditor from "@/components/ProductVariantsEditor";
+import { resolveCategoryVariantAttributes } from "@/lib/category-variant-attributes";
 import {
   calculateProductPricing,
   PricingError,
@@ -2461,6 +2462,7 @@ export default function AdminProductsPage() {
             }))}
             defaultBasePrice={form.basePrice}
             defaultDiscount={form.discount}
+            availableAttributes={resolveCategoryVariantAttributes(categories, form.categoryId)}
           />
 
           {/* مشخصات فنی */}
