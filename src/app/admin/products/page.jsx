@@ -2450,7 +2450,15 @@ export default function AdminProductsPage() {
 
           <ProductVariantsEditor
             value={form.variants}
-            onChange={(variants) => setForm((prev) => ({ ...prev, variants }))}
+            onChange={(variants) => setForm((prev) => ({
+              ...prev,
+              variants,
+              stock: !variants.enabled && prev.variants?.enabled
+                ? String((prev.variants.items || [])
+                    .filter((item) => item.isActive !== false)
+                    .reduce((sum, item) => sum + Number(item.stock || 0), 0))
+                : prev.stock,
+            }))}
             defaultBasePrice={form.basePrice}
             defaultDiscount={form.discount}
           />
