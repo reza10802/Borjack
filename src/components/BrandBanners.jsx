@@ -32,7 +32,7 @@ export default function BrandBanners() {
       aria-label="مزیت‌های خرید از برجک"
       className="my-8 sm:my-10"
     >
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:gap-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
         {banners.map((banner) => (
           <article
             key={banner.id}
