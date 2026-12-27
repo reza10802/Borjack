@@ -70,6 +70,27 @@ export default function ProductPage({ product }) {
     const [lightboxOpen, setLightboxOpen] = useState(false);
 
     const [cartError, setCartError] = useState("");
+    const [selectedOptions, setSelectedOptions] = useState({});
+
+    const productVariants = Array.isArray(product?.variants)
+        ? product.variants.filter((variant) => variant.isActive !== false)
+        : [];
+    const optionNames = [...new Set(
+        productVariants.flatMap((variant) =>
+            variant.options && typeof variant.options === "object"
+                ? Object.keys(variant.options)
+                : []
+        )
+    )];
+    const hasSelectableVariants = optionNames.length > 0;
+    const selectedVariant = hasSelectableVariants
+        ? productVariants.find((variant) =>
+            optionNames.every((name) =>
+                selectedOptions[name] &&
+                variant.options?.[name] === selectedOptions[name]
+            )
+        )
+        : productVariants.find((variant) => variant.isDefault) || productVariants[0] || null;
 
     const gallery =
         product?.images?.length > 0
@@ -79,13 +100,21 @@ export default function ProductPage({ product }) {
                 : [];
 
     const currentImageUrl =
-        gallery[selectedImage]?.url ?? gallery[0]?.url ?? null;
+        selectedVariant?.image ||
+        gallery[selectedImage]?.url ||
+        gallery[0]?.url ||
+        null;
 
     const imageLoaded =
         Boolean(currentImageUrl) &&
         loadedImageUrl === currentImageUrl;
 
     const slug = product?.slug;
+
+    useEffect(() => {
+        setSelectedOptions({});
+        setSelectedImage(0);
+    }, [productId]);
 
     useEffect(() => {
         const handleKey = (e) => {
@@ -149,16 +178,28 @@ export default function ProductPage({ product }) {
 
     if (!product) return null;
 
-    const availableStock = Number.isSafeInteger(
-        Number(product.availableStock)
-    )
-        ? Math.max(0, Number(product.availableStock))
+    const availableStock = hasSelectableVariants
+        ? Number(selectedVariant?.availableStock ?? 0)
+        : Number(selectedVariant?.availableStock ?? product.availableStock ?? 0);
+    const safeAvailableStock = Number.isSafeInteger(availableStock)
+        ? Math.max(0, availableStock)
         : 0;
-
     const maxPurchasableQuantity = Math.min(
-        availableStock,
+        safeAvailableStock,
         MAX_QUANTITY_PER_ITEM
     );
+    const displayedPrice = Number(selectedVariant?.price ?? product.price);
+    const displayedOriginalPrice = Number(selectedVariant?.originalPrice ?? product.originalPrice);
+    const displayedDiscount = Number(selectedVariant?.discount ?? product.discount ?? 0);
+
+    const isVariantOptionAvailable = (optionName, value) =>
+        productVariants.some((variant) =>
+            variant.options?.[optionName] === value &&
+            Object.entries(selectedOptions).every(([name, selected]) =>
+                name === optionName || variant.options?.[name] === selected
+            ) &&
+            Number(variant.availableStock) > 0
+        );
 
     const approvedReviews = product.reviews?.filter((r) => r.approved) || [];
     const visibleReviews = showAllReviews
@@ -168,14 +209,19 @@ export default function ProductPage({ product }) {
     const handleAddToCart = async () => {
         setCartError("");
 
-        if (availableStock <= 0) {
-            setCartError("این محصول در حال حاضر موجودی قابل خرید ندارد.");
+        if (hasSelectableVariants && !selectedVariant) {
+            setCartError("لطفاً تمام ویژگی‌های موردنیاز این کالا را انتخاب کن.");
             return;
         }
 
-        if (quantity > availableStock) {
+        if (safeAvailableStock <= 0) {
+            setCartError("این تنوع در حال حاضر موجودی قابل خرید ندارد.");
+            return;
+        }
+
+        if (quantity > safeAvailableStock) {
             setCartError(
-                `فقط ${toPersianPrice(availableStock)} عدد از این محصول قابل خرید است. تعداد را کاهش دهید.`
+                `فقط ${toPersianPrice(safeAvailableStock)} عدد از این تنوع قابل خرید است. تعداد را کاهش دهید.`
             );
             return;
         }
@@ -188,7 +234,7 @@ export default function ProductPage({ product }) {
         }
 
         try {
-            await addToCart(product, quantity);
+            await addToCart(product, quantity, selectedVariant);
             setCartError("");
             setAdded(true);
 
@@ -497,16 +543,16 @@ export default function ProductPage({ product }) {
                                     {product.discount > 0 && (
                                         <div className="mb-1 flex items-center gap-2">
                                             <span className="rounded-lg bg-[var(--color-accent)] px-2 py-0.5 text-xs text-white">
-                                                {toPersianPrice(product.discount)}% تخفیف
+                                                {toPersianPrice(displayedDiscount)}% تخفیف
                                             </span>
                                             <span className="text-lg text-[var(--color-text-muted)] line-through">
-                                                {toPersianPrice(product.originalPrice)} تومان
+                                                {toPersianPrice(displayedOriginalPrice)} تومان
                                             </span>
                                         </div>
                                     )}
 
                                     <p className="text-2xl font-bold text-[var(--color-text)]">
-                                        {toPersianPrice(product.price)} تومان
+                                        {toPersianPrice(displayedPrice)} تومان
                                     </p>
                                 </div>
 
@@ -565,6 +611,52 @@ export default function ProductPage({ product }) {
                         )}
 
                         <div className="mt-2 flex flex-col gap-3">
+                            {hasSelectableVariants && (
+                                <div className="mb-5 space-y-4 rounded-xl border border-[var(--color-border)] p-4">
+                                    {optionNames.map((name) => {
+                                        const values = [...new Set(productVariants.map((variant) => variant.options?.[name]).filter(Boolean))];
+                                        return (
+                                            <div key={name}>
+                                                <p className="mb-2 text-sm font-semibold">
+                                                    انتخاب {name}{selectedOptions[name] ? " : " + selectedOptions[name] : ""}
+                                                </p>
+                                                <div className="flex flex-wrap gap-2">
+                                                    {values.map((value) => {
+                                                        const selected = selectedOptions[name] === value;
+                                                        const available = isVariantOptionAvailable(name, value);
+                                                        return (
+                                                            <button
+                                                                key={value}
+                                                                type="button"
+                                                                disabled={!available}
+                                                                onClick={() => {
+                                                                    setCartError("");
+                                                                    setSelectedOptions((previous) => ({
+                                                                        ...previous,
+                                                                        [name]: value,
+                                                                    }));
+                                                                }}
+                                                                className={selected
+                                                                    ? "rounded-lg border border-[var(--color-accent)] bg-[var(--color-accent)]/10 px-3 py-2 text-sm font-bold text-[var(--color-accent)]"
+                                                                    : "rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text)]"}
+                                                                style={!available ? { opacity: 0.35, textDecoration: "line-through" } : undefined}
+                                                            >
+                                                                {value}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                    {selectedVariant && (
+                                        <p className="border-t border-[var(--color-border)] pt-3 text-xs text-[var(--color-text-muted)]">
+                                            کد کالا: <span dir="ltr">{selectedVariant.sku || selectedVariant.id}</span>
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+
                             <div className="flex items-center gap-3">
                                 <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
                                     <button
@@ -604,12 +696,14 @@ export default function ProductPage({ product }) {
                                     type="button"
                                     onClick={handleAddToCart}
                                     disabled={
-                                        availableStock <= 0 ||
-                                        quantity > availableStock ||
+                                        (hasSelectableVariants && !selectedVariant) ||
+                                        safeAvailableStock <= 0 ||
+                                        quantity > safeAvailableStock ||
                                         quantity > MAX_QUANTITY_PER_ITEM
                                     }
-                                    className={`flex-1 rounded-xl py-3 text-sm font-medium transition ${availableStock <= 0 ||
-                                        quantity > availableStock ||
+                                    className={`flex-1 rounded-xl py-3 text-sm font-medium transition ${(hasSelectableVariants && !selectedVariant) ||
+                                        safeAvailableStock <= 0 ||
+                                        quantity > safeAvailableStock ||
                                         quantity > MAX_QUANTITY_PER_ITEM
                                         ? "cursor-not-allowed border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-text-muted)]"
                                         : added
@@ -617,9 +711,11 @@ export default function ProductPage({ product }) {
                                             : "btn-primary text-white"
                                         }`}
                                 >
-                                    {availableStock <= 0
+                                    {(hasSelectableVariants && !selectedVariant)
+                                        ? "ابتدا تنوع کالا را انتخاب کن"
+                                        : safeAvailableStock <= 0
                                         ? "ناموجود"
-                                        : quantity > availableStock
+                                        : quantity > safeAvailableStock
                                             ? "تعداد بیشتر از موجودی"
                                             : added
                                                 ? "✓ افزوده شد"
@@ -628,12 +724,14 @@ export default function ProductPage({ product }) {
                             </div>
 
                             <p className="text-xs text-[var(--color-text-muted)]">
-                                {availableStock > 0
-                                    ? `موجودی قابل خرید: ${toPersianPrice(availableStock)} عدد`
-                                    : "در حال حاضر موجودی قابل خرید ندارد."}
+                                {safeAvailableStock > 0
+                                    ? `موجودی قابل خرید: ${toPersianPrice(safeAvailableStock)} عدد`
+                                    : hasSelectableVariants && !selectedVariant
+                                        ? "برای مشاهده موجودی، تمام ویژگی‌ها را انتخاب کن."
+                                        : "در حال حاضر موجودی قابل خرید ندارد."}
                             </p>
 
-                            {quantity > availableStock && availableStock > 0 && (
+                            {quantity > safeAvailableStock && safeAvailableStock > 0 && (
                                 <p className="text-sm text-amber-600">
                                     تعداد انتخاب‌شده بیشتر از موجودی قابل خرید است. لطفاً تعداد را کاهش دهید.
                                 </p>
