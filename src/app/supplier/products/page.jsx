@@ -802,7 +802,11 @@ export default function SupplierProductsPage() {
         : Number(form.discount);
 
     const categoryId = Number(form.categoryId);
-    const stock = Number(form.stock);
+    const stock = form.variants?.enabled
+      ? (form.variants.items || [])
+          .filter((item) => item.isActive !== false)
+          .reduce((sum, item) => sum + Number(item.stock || 0), 0)
+      : Number(form.stock);
 
     if (!title || title.length > 200) {
       setFormError(
@@ -1306,7 +1310,11 @@ export default function SupplierProductsPage() {
                 type="number"
                 min="0"
                 step="1"
-                value={form.stock}
+                disabled={form.variants?.enabled === true}
+                value={form.variants?.enabled
+                  ? (form.variants.items || []).filter((item) => item.isActive !== false)
+                      .reduce((sum, item) => sum + Number(item.stock || 0), 0)
+                  : form.stock}
                 onChange={(event) =>
                   setForm((prev) => ({
                     ...prev,
