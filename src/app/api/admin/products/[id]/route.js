@@ -715,6 +715,50 @@ export async function PATCH(req, { params }) {
             },
           },
         });
+      } else if (activeSelectableVariantCount === 0 && (hasStock || isFullEdit)) {
+        // Simple products still have one internal default variant. Keep it aligned
+        // when legacy quick-edit endpoints update Product directly.
+        const defaultData = {
+          basePrice: product.basePrice,
+          commissionPercent: product.commissionPercent,
+          price: product.price,
+          originalPrice: product.originalPrice,
+          discount: product.discount,
+          stock: product.stock,
+          isDefault: true,
+          isActive: true,
+          options: {},
+        };
+        const defaultVariant = await tx.productVariant.findUnique({
+          where: { productId_optionKey: { productId, optionKey: "__DEFAULT__" } },
+          select: { id: true },
+        });
+        if (defaultVariant) {
+          await tx.productVariant.update({
+            where: { id: defaultVariant.id },
+            data: defaultData,
+          });
+        } else {
+          await tx.productVariant.create({
+            data: {
+              productId,
+              optionKey: "__DEFAULT__",
+              ...defaultData,
+              reservedStock: product.reservedStock,
+            },
+          });
+        }
+        product = await tx.product.findUnique({
+          where: { id: productId },
+          include: {
+            category: { select: { id: true, title: true } },
+            images: true,
+            specs: true,
+            variants: {
+              orderBy: [{ isDefault: "desc" }, { id: "asc" }],
+            },
+          },
+        });
       }
 
       return {
