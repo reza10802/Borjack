@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
+import { PUBLIC_PRODUCT_SCALARS } from "@/lib/public-product";
 
 const MAX_QUANTITY_PER_ITEM = 20;
 
@@ -43,7 +44,6 @@ export async function PATCH(req, { params }) {
               deletedAt: true,
             },
           },
-          variant: true,
         },
       });
 
@@ -91,8 +91,27 @@ export async function PATCH(req, { params }) {
         },
         data: { quantity },
         include: {
-          product: { include: { images: true } },
-          variant: true,
+          product: {
+            select: {
+              ...PUBLIC_PRODUCT_SCALARS,
+              images: true,
+            },
+          },
+          variant: {
+            select: {
+              id: true,
+              sku: true,
+              options: true,
+              image: true,
+              price: true,
+              originalPrice: true,
+              discount: true,
+              stock: true,
+              reservedStock: true,
+              isActive: true,
+              isDefault: true,
+            },
+          },
         },
       });
 
