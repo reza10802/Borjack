@@ -41,8 +41,21 @@ function withAvailableStock(item, sellerKey) {
       ? Math.max(0, stock - reserved)
       : 0;
 
+  const variant = item.variant
+    ? {
+        ...(({ reservedStock, ...rest }) => rest)(item.variant),
+        availableStock:
+          item.variant.isActive &&
+          Number.isSafeInteger(Number(item.variant.stock)) &&
+          Number.isSafeInteger(Number(item.variant.reservedStock))
+            ? Math.max(0, Number(item.variant.stock) - Number(item.variant.reservedStock))
+            : 0,
+      }
+    : null;
+
   return {
     ...item,
+    variant,
 
     // مشتری همیشه برجک را به‌عنوان فروشنده می‌بیند.
     // شناسه واقعی تأمین‌کننده فقط برای گروه‌بندی داخلی استفاده می‌شود.
@@ -110,6 +123,7 @@ async function getCartItems(userId) {
       product: {
         select: CART_PRODUCT_SELECT,
       },
+      variant: true,
     },
     orderBy: {
       id: "desc",
@@ -177,6 +191,7 @@ export async function POST(req) {
 
     const parsed = addToCartSchema.safeParse({
       productId: Number(body?.productId),
+      variantId: body?.variantId == null ? undefined : Number(body.variantId),
       quantity: Number(body?.quantity),
     });
 
@@ -191,7 +206,7 @@ export async function POST(req) {
       );
     }
 
-    const { productId, quantity } = parsed.data;
+    const { productId, variantId: requestedVariantId, quantity } = parsed.data;
 
     if (quantity > MAX_QUANTITY_PER_ITEM) {
       return NextResponse.json(
@@ -233,9 +248,41 @@ export async function POST(req) {
         return { type: "UNPUBLISHED" };
       }
 
+      // Lock and validate the chosen variant independently from the product row.
+      const variantRows = requestedVariantId
+        ? await tx.$queryRaw`
+            SELECT "id" FROM "ProductVariant"
+            WHERE "id" = ${requestedVariantId}
+              AND "productId" = ${productId}
+              AND "isActive" = TRUE
+            FOR UPDATE
+          `
+        : await tx.$queryRaw`
+            SELECT "id" FROM "ProductVariant"
+            WHERE "productId" = ${productId}
+              AND "isDefault" = TRUE
+              AND "isActive" = TRUE
+            FOR UPDATE
+          `;
+
+      const variantId = variantRows[0]?.id;
+      if (!variantId) return { type: "INVALID_VARIANT" };
+
+      const variant = await tx.productVariant.findUnique({
+        where: { id: variantId },
+        select: {
+          id: true,
+          stock: true,
+          reservedStock: true,
+          isActive: true,
+        },
+      });
+
+      if (!variant || !variant.isActive) return { type: "INVALID_VARIANT" };
+
       const availableStock = Math.max(
         0,
-        Number(product.stock) - Number(product.reservedStock),
+        Number(variant.stock) - Number(variant.reservedStock),
       );
 
       if (availableStock <= 0) {
@@ -247,9 +294,9 @@ export async function POST(req) {
 
       const existingItem = await tx.cartItem.findUnique({
         where: {
-          userId_productId: {
+          userId_variantId: {
             userId: user.id,
-            productId,
+            variantId,
           },
         },
       });
@@ -271,9 +318,9 @@ export async function POST(req) {
       const cartItem = existingItem
         ? await tx.cartItem.update({
             where: {
-              userId_productId: {
+              userId_variantId: {
                 userId: user.id,
-                productId,
+                variantId,
               },
             },
             data: {
@@ -284,6 +331,7 @@ export async function POST(req) {
             data: {
               userId: user.id,
               productId,
+              variantId,
               quantity,
             },
           });
@@ -304,6 +352,13 @@ export async function POST(req) {
     if (result.type === "UNPUBLISHED") {
       return NextResponse.json(
         { error: "این محصول در حال حاضر قابل خرید نیست" },
+        { status: 409 },
+      );
+    }
+
+    if (result.type === "INVALID_VARIANT") {
+      return NextResponse.json(
+        { error: "تنوع انتخاب‌شده برای این محصول معتبر یا قابل فروش نیست." },
         { status: 409 },
       );
     }
@@ -376,33 +431,31 @@ export async function DELETE(req) {
     }
 
     const { searchParams } = new URL(req.url);
+    const variantIdParam = searchParams.get("variantId");
     const productIdParam = searchParams.get("productId");
 
-    if (!productIdParam) {
-      await prisma.cartItem.deleteMany({
-        where: {
-          userId: user.id,
-        },
-      });
-
+    if (!variantIdParam && !productIdParam) {
+      await prisma.cartItem.deleteMany({ where: { userId: user.id } });
       return NextResponse.json({ success: true });
     }
 
-    const productId = Number(productIdParam);
-
-    if (!Number.isSafeInteger(productId) || productId <= 0) {
-      return NextResponse.json(
-        { error: "شناسه محصول نامعتبر است" },
-        { status: 400 },
-      );
+    if (variantIdParam) {
+      const variantId = Number(variantIdParam);
+      if (!Number.isSafeInteger(variantId) || variantId <= 0) {
+        return NextResponse.json({ error: "شناسه تنوع نامعتبر است" }, { status: 400 });
+      }
+      await prisma.cartItem.deleteMany({
+        where: { userId: user.id, variantId },
+      });
+    } else {
+      const productId = Number(productIdParam);
+      if (!Number.isSafeInteger(productId) || productId <= 0) {
+        return NextResponse.json({ error: "شناسه محصول نامعتبر است" }, { status: 400 });
+      }
+      await prisma.cartItem.deleteMany({
+        where: { userId: user.id, productId },
+      });
     }
-
-    await prisma.cartItem.deleteMany({
-      where: {
-        userId: user.id,
-        productId,
-      },
-    });
 
     return NextResponse.json({ success: true });
   } catch (error) {
