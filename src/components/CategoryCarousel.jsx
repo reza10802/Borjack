@@ -126,7 +126,7 @@ export default function CategoryCarousel({ categories = [] }) {
               href={"/category/" + encodeURIComponent(category.slug)}
               title={category.title}
               className={[
-                "group relative flex h-[168px] min-w-0 flex-col items-center",
+                "group relative flex h-[168px] min-w-0 flex-col items-center mt-1",
                 "justify-between overflow-hidden rounded-2xl border",
                 "border-[var(--color-border)] bg-[var(--color-surface-2)]",
                 "px-3 py-4 text-center shadow-sm transition duration-300",

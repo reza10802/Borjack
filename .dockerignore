@@ -26,3 +26,6 @@ src/generated/prisma
 prisma/seed.js
 prisma/seed/
 /local-only/
+
+/Scripts/
+/storage/

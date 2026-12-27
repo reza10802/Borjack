@@ -1,6 +1,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
 import { prisma } from "@/lib/db";
 
 const footerLinkClass =
@@ -76,6 +77,7 @@ async function getFooterCategories() {
 }
 
 export default async function Footer() {
+  await connection();
   const categories = await getFooterCategories();
 
   return (

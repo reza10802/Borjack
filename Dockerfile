@@ -13,14 +13,17 @@ RUN apt-get update -y \
 
 WORKDIR /app
 
-# 2. Dependencies: نصب وابستگی‌ها
 FROM base AS deps
+
+# Use a patched npm version for cross-platform lockfile handling
+RUN npm install --global npm@11.16.0 \
+    --registry=https://package-mirror.liara.ir/repository/npm/ \
+    && npm --version
 
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
 COPY prisma.config.ts ./
 
-# آدرس موقت فقط برای مراحل Build
 ENV DATABASE_URL="postgresql://build:build@localhost:5432/build"
 
 RUN --mount=type=cache,target=/root/.npm npm ci --registry=https://package-mirror.liara.ir/repository/npm/
@@ -31,6 +34,12 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 ENV DATABASE_URL="postgresql://build:build@localhost:5432/build"
+
+ARG NEXT_PUBLIC_SITE_URL=https://borjak.site
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
+
+ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
+ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_TURNSTILE_SITE_KEY}
 ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN npx prisma generate
@@ -47,6 +56,7 @@ ENV PORT=3000
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+COPY --from=builder --chown=node:node /app/src/generated/prisma ./src/generated/prisma
 
 USER node
 
