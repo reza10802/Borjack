@@ -1,6 +1,7 @@
 import HeroSlider from "@/components/HeroSlider";
 import CategorySection from "@/components/CategorySection";
 import BrandBanners from "@/components/BrandBanners";
+import ExploreMoreBanners from "@/components/ExploreMoreBanners";
 import SpecialOffers from "@/components/SpecialOffers";
 import ProductGrid from "@/components/ProductGrid";
 
@@ -28,6 +29,8 @@ export default function Home() {
       <CategorySection />
 
       <SpecialOffers />
+
+      <ExploreMoreBanners />
 
       <ProductGrid />
     </div>
