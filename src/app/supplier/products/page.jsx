@@ -557,6 +557,11 @@ export default function SupplierProductsPage() {
   const openStockEditor = (product) => {
     if (product.deletedAt) return;
 
+    if (product.variants?.length > 0) {
+      setError("این محصول تنوع قابل انتخاب دارد؛ موجودی هر رنگ و سایز را از فرم «ویرایش محصول» مدیریت کن.");
+      return;
+    }
+
     setEditConfirmProduct(null);
     setStockEditProduct(product);
     setStockEditValue(String(product.stock ?? 0));
