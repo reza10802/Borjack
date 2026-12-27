@@ -48,6 +48,7 @@ function generateItems(options, previousItems, defaults) {
       basePrice: old?.basePrice ?? String(defaults.basePrice ?? ""),
       discount: old?.discount ?? String(defaults.discount ?? 0),
       stock: old?.stock ?? "0",
+      isActive: old?.isActive !== false,
     };
   });
 }
@@ -207,6 +208,10 @@ export default function ProductVariantsEditor({
               {items.map((item, index) => (
                 <div key={combinationKey(item.options)} className="rounded-xl border border-[var(--color-border)] p-3">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-2 text-xs">
+                      <input type="checkbox" checked={item.isActive !== false} onChange={(event) => updateVariant(index, "isActive", event.target.checked)} className="h-4 w-4 accent-[var(--color-accent)]" />
+                      قابل خرید
+                    </label>
                     <p className="text-sm font-semibold">
                       {Object.entries(item.options || {}).map(([name, val]) => `${name}: ${val}`).join(" / ")}
                     </p>
