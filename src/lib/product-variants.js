@@ -214,6 +214,7 @@ export function normalizeVariantPayload(input, fallback = {}) {
       ...pricing,
       stock,
       isDefault: false,
+      isActive: raw.isActive !== false,
     };
   });
 }
@@ -232,9 +233,10 @@ export async function syncProductVariants(tx, productId, normalizedVariants) {
   });
   const existingByKey = new Map(existing.map((variant) => [variant.optionKey, variant]));
   const incomingKeys = new Set(normalizedVariants.map((variant) => variant.optionKey));
+  const incomingByKey = new Map(normalizedVariants.map((variant) => [variant.optionKey, variant]));
 
   for (const old of existing) {
-    if (!incomingKeys.has(old.optionKey) && Number(old.reservedStock) > 0) {
+    if ((!incomingKeys.has(old.optionKey) || incomingByKey.get(old.optionKey)?.isActive === false) && Number(old.reservedStock) > 0) {
       throw new ProductVariantInputError(
         `تنوع «${old.sku || old.optionKey}» دارای سفارش رزروشده است و فعلاً قابل حذف نیست.`,
         409
@@ -268,7 +270,7 @@ export async function syncProductVariants(tx, productId, normalizedVariants) {
       discount: variant.discount,
       stock: variant.stock,
       isDefault: variant.isDefault,
-      isActive: true,
+      isActive: variant.isActive !== false,
     };
 
     if (old) {
@@ -284,7 +286,7 @@ export async function syncProductVariants(tx, productId, normalizedVariants) {
   }
 
   const removedIds = existing
-    .filter((variant) => !incomingKeys.has(variant.optionKey))
+    .filter((variant) => !incomingKeys.has(variant.optionKey) || incomingByKey.get(variant.optionKey)?.isActive === false)
     .map((variant) => variant.id);
 
   if (removedIds.length) {
