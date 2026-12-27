@@ -55,3 +55,29 @@ CREATE INDEX "OrderItem_variantId_idx" ON "OrderItem"("variantId");
 ALTER TABLE "ProductVariant" ADD CONSTRAINT "ProductVariant_productId_fkey"
   FOREIGN KEY ("productId") REFERENCES "Product"("id")
   ON DELETE CASCADE ON UPDATE CASCADE;
+
+
+-- Ensure newly created products always have a safe default variant.
+CREATE OR REPLACE FUNCTION "create_default_product_variant"()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO "ProductVariant" (
+    "productId", "optionKey", "options", "price", "originalPrice",
+    "discount", "basePrice", "commissionPercent", "stock",
+    "reservedStock", "isDefault", "isActive", "updatedAt"
+  ) VALUES (
+    NEW."id", '__DEFAULT__', '{}'::jsonb, NEW."price",
+    NEW."originalPrice", NEW."discount", NEW."basePrice",
+    NEW."commissionPercent", NEW."stock", NEW."reservedStock",
+    true, true, CURRENT_TIMESTAMP
+  )
+  ON CONFLICT ("productId", "optionKey") DO NOTHING;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER "Product_create_default_variant"
+AFTER INSERT ON "Product"
+FOR EACH ROW
+EXECUTE FUNCTION "create_default_product_variant"();
