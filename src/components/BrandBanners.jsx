@@ -1,15 +1,5 @@
-"use client";
-
-import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Swiper, SwiperSlide } from "swiper/react";
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from "@heroicons/react/24/solid";
-
-import "swiper/css";
 
 const banners = [
   {
@@ -19,7 +9,7 @@ const banners = [
     eyebrow: "دنیایی از انتخاب‌ها",
     title: "تنوع کالاها، انتخابی به سادگی",
     description: "محصولات متنوع را از دسته‌بندی‌های برجک پیدا و با هم مقایسه کن.",
-    cta: "دیدن محصولات",
+    cta: "دیدن دسته‌بندی‌ها",
     href: "/search",
     theme: "dark",
   },
@@ -34,204 +24,91 @@ const banners = [
     href: "/search",
     theme: "light",
   },
-  {
-    id: "home",
-    image: "/images/banners/borjak-home-lifestyle.svg",
-    alt: "تصویر لوازم خانه و آشپزخانه با سبک بصری برجک",
-    eyebrow: "خانه و سبک زندگی",
-    title: "برای خانه‌ای دلنشین‌تر",
-    description: "از لوازم خانه تا ابزارهای روزمره، محصولات کاربردی را در برجک پیدا کن.",
-    cta: "مشاهده محصولات",
-    href: "/search",
-    theme: "dark",
-  },
-  {
-    id: "digital",
-    image: "/images/banners/borjak-digital-essentials.svg",
-    alt: "تصویر محصولات دیجیتال و لوازم هوشمند",
-    eyebrow: "دنیای دیجیتال",
-    title: "تکنولوژی نزدیک‌تر از همیشه",
-    description: "مشخصات و قیمت کالاهای دیجیتال را بررسی کن و آگاهانه‌تر انتخاب کن.",
-    cta: "جست‌وجوی کالاها",
-    href: "/search",
-    theme: "light",
-  },
 ];
 
-function getNavigationState(swiper) {
-  if (!swiper || swiper.destroyed) {
-    return {
-      isBeginning: true,
-      isEnd: true,
-      isLocked: true,
-    };
-  }
-
-  return {
-    isBeginning: swiper.isBeginning,
-    isEnd: swiper.isEnd,
-    isLocked: swiper.isLocked,
-  };
-}
-
 export default function BrandBanners() {
-  const swiperRef = useRef(null);
-  const [navigation, setNavigation] = useState({
-    isBeginning: true,
-    isEnd: false,
-    isLocked: true,
-  });
-
-  const syncNavigation = (swiper) => {
-    setNavigation(getNavigationState(swiper));
-  };
-
   return (
     <section
-      dir="rtl"
-      aria-label="معرفی بخش‌های فروشگاه برجک"
+      aria-label="معرفی خدمات و انتخاب‌های برجک"
       className="my-8 sm:my-10"
     >
-      <div className="mb-4 flex items-center justify-between gap-3 sm:mb-5">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span className="h-7 w-1.5 rounded-full bg-[var(--color-accent)]" />
-            <h2 className="text-base font-black text-[var(--color-text)] sm:text-lg">
-              انتخاب‌های بیشتر در برجک
-            </h2>
-          </div>
-          <p className="mt-1.5 text-xs text-[var(--color-text-muted)] sm:text-sm">
-            برای خرید بعدی‌ات ایده بگیر.
-          </p>
-        </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
+        {banners.map((banner) => (
+          <article
+            key={banner.id}
+            className={[
+              "group relative isolate min-h-[224px] overflow-hidden",
+              "rounded-3xl border border-[var(--color-border)]",
+              "bg-[var(--color-surface-2)] shadow-sm",
+              "transition duration-300 hover:-translate-y-0.5",
+              "hover:shadow-lg sm:min-h-[260px] lg:min-h-[280px]",
+            ].join(" ")}
+          >
+            <Image
+              src={banner.image}
+              alt={banner.alt}
+              fill
+              unoptimized
+              sizes="(min-width: 1024px) 50vw, 100vw"
+              className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
+            />
 
-        {!navigation.isLocked && (
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => swiperRef.current?.slidePrev()}
-              disabled={navigation.isBeginning}
-              aria-label="بنر قبلی"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm transition hover:border-[var(--color-accent)] hover:bg-[var(--color-accent)] hover:text-white disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-[var(--color-border)] disabled:hover:bg-[var(--color-surface)] disabled:hover:text-[var(--color-text)] sm:h-10 sm:w-10"
+            <div
+              className={
+                banner.theme === "dark"
+                  ? "absolute inset-0 -z-10 bg-gradient-to-l from-[#14213a]/95 via-[#14213a]/85 to-transparent"
+                  : "absolute inset-0 -z-10 bg-gradient-to-l from-[#fff7ed]/95 via-[#fff7ed]/85 to-transparent"
+              }
+            />
+
+            <div
+              className={
+                banner.theme === "dark"
+                  ? "flex min-h-[224px] w-full items-center justify-start px-5 py-6 text-right text-white sm:min-h-[260px] sm:px-7 lg:min-h-[280px] lg:px-8"
+                  : "flex min-h-[224px] w-full items-center justify-start px-5 py-6 text-right text-[#17233d] sm:min-h-[260px] sm:px-7 lg:min-h-[280px] lg:px-8"
+              }
             >
-              <ChevronRightIcon className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => swiperRef.current?.slideNext()}
-              disabled={navigation.isEnd}
-              aria-label="بنر بعدی"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] shadow-sm transition hover:border-[var(--color-accent)] hover:bg-[var(--color-accent)] hover:text-white disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-[var(--color-border)] disabled:hover:bg-[var(--color-surface)] disabled:hover:text-[var(--color-text)] sm:h-10 sm:w-10"
-            >
-              <ChevronLeftIcon className="h-5 w-5" />
-            </button>
-          </div>
-        )}
-      </div>
+              <div className="ml-auto w-[58%] max-w-[390px]">
+                <span
+                  className={
+                    banner.theme === "dark"
+                      ? "inline-flex rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-bold text-orange-200 backdrop-blur-sm sm:text-xs"
+                      : "inline-flex rounded-full border border-orange-500/20 bg-orange-500/10 px-3 py-1 text-[11px] font-bold text-orange-700 sm:text-xs"
+                  }
+                >
+                  {banner.eyebrow}
+                </span>
 
-      <Swiper
-        dir="rtl"
-        onSwiper={(swiper) => {
-          swiperRef.current = swiper;
-          syncNavigation(swiper);
-        }}
-        onSlideChange={syncNavigation}
-        onResize={syncNavigation}
-        slidesPerView={1.08}
-        slidesPerGroup={1}
-        spaceBetween={12}
-        watchOverflow
-        grabCursor
-        breakpoints={{
-          640: {
-            slidesPerView: 1.35,
-            spaceBetween: 16,
-          },
-          1024: {
-            slidesPerView: 2,
-            spaceBetween: 18,
-          },
-        }}
-        className="!overflow-visible"
-      >
-        {banners.map((banner, index) => (
-          <SwiperSlide key={banner.id} className="h-auto">
-            <article
-              className={[
-                "group relative isolate min-h-[218px] overflow-hidden",
-                "rounded-[26px] border border-[var(--color-border)]",
-                "bg-[var(--color-surface-2)] shadow-sm",
-                "transition duration-300 hover:-translate-y-0.5",
-                "hover:shadow-lg sm:min-h-[250px] lg:min-h-[270px]",
-              ].join(" ")}
-            >
-              <Image
-                src={banner.image}
-                alt={banner.alt}
-                fill
-                unoptimized
-                priority={index === 0}
-                sizes="(min-width: 1024px) 50vw, 92vw"
-                className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
-              />
+                <h2 className="mt-3 text-lg font-black leading-8 sm:text-2xl sm:leading-9 lg:text-[1.7rem]">
+                  {banner.title}
+                </h2>
 
-              <div
-                className={
-                  banner.theme === "dark"
-                    ? "absolute inset-0 -z-10 bg-gradient-to-l from-[#111b32]/95 via-[#111b32]/82 to-transparent"
-                    : "absolute inset-0 -z-10 bg-gradient-to-l from-[#fff8ef]/96 via-[#fff8ef]/86 to-transparent"
-                }
-              />
+                <p
+                  className={
+                    banner.theme === "dark"
+                      ? "mt-2 text-xs leading-6 text-white/75 sm:text-sm sm:leading-7"
+                      : "mt-2 text-xs leading-6 text-slate-600 sm:text-sm sm:leading-7"
+                  }
+                >
+                  {banner.description}
+                </p>
 
-              <div
-                className={
-                  banner.theme === "dark"
-                    ? "flex min-h-[218px] w-full items-center justify-start px-4 py-5 text-right text-white sm:min-h-[250px] sm:px-6 lg:min-h-[270px] lg:px-7"
-                    : "flex min-h-[218px] w-full items-center justify-start px-4 py-5 text-right text-[#17233d] sm:min-h-[250px] sm:px-6 lg:min-h-[270px] lg:px-7"
-                }
-              >
-                <div className="ml-auto w-[64%] max-w-[410px]">
-                  <span
-                    className={
-                      banner.theme === "dark"
-                        ? "inline-flex rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10px] font-bold text-orange-200 backdrop-blur-sm sm:px-3 sm:text-xs"
-                        : "inline-flex rounded-full border border-orange-500/20 bg-orange-500/10 px-2.5 py-1 text-[10px] font-bold text-orange-700 sm:px-3 sm:text-xs"
-                    }
-                  >
-                    {banner.eyebrow}
-                  </span>
-
-                  <h3 className="mt-2 text-base font-black leading-7 sm:mt-3 sm:text-xl sm:leading-8 lg:text-2xl">
-                    {banner.title}
-                  </h3>
-
-                  <p
-                    className={
-                      banner.theme === "dark"
-                        ? "mt-1.5 line-clamp-2 text-[11px] leading-5 text-white/75 sm:mt-2 sm:text-sm sm:leading-6"
-                        : "mt-1.5 line-clamp-2 text-[11px] leading-5 text-slate-600 sm:mt-2 sm:text-sm sm:leading-6"
-                    }
-                  >
-                    {banner.description}
-                  </p>
-
-                  <Link
-                    href={banner.href}
-                    className={
-                      banner.theme === "dark"
-                        ? "mt-3 inline-flex min-h-9 items-center justify-center rounded-full bg-[var(--color-accent)] px-3.5 py-2 text-[11px] font-bold text-white shadow-lg shadow-black/15 transition hover:brightness-110 sm:mt-4 sm:min-h-10 sm:px-4 sm:text-xs"
-                        : "mt-3 inline-flex min-h-9 items-center justify-center rounded-full border border-orange-500/35 bg-white/90 px-3.5 py-2 text-[11px] font-bold text-orange-700 shadow-sm transition hover:bg-orange-500 hover:text-white sm:mt-4 sm:min-h-10 sm:px-4 sm:text-xs"
-                    }
-                  >
-                    {banner.cta}
-                    <span className="mr-2" aria-hidden="true">←</span>
-                  </Link>
-                </div>
+                <Link
+                  href={banner.href}
+                  className={
+                    banner.theme === "dark"
+                      ? "mt-4 inline-flex min-h-10 items-center justify-center rounded-full bg-[var(--color-accent)] px-4 py-2 text-xs font-bold text-white shadow-lg shadow-black/15 transition hover:brightness-110 sm:min-h-11 sm:px-5 sm:text-sm"
+                      : "mt-4 inline-flex min-h-10 items-center justify-center rounded-full border border-orange-500/35 bg-white/90 px-4 py-2 text-xs font-bold text-orange-700 shadow-sm transition hover:bg-orange-500 hover:text-white sm:min-h-11 sm:px-5 sm:text-sm"
+                  }
+                >
+                  {banner.cta}
+                  <span className="mr-2" aria-hidden="true">←</span>
+                </Link>
               </div>
-            </article>
-          </SwiperSlide>
+            </div>
+          </article>
         ))}
-      </Swiper>
+      </div>
     </section>
   );
 }
