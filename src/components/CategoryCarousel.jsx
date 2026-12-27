@@ -105,7 +105,7 @@ export default function CategoryCarousel({ categories = [] }) {
         watchOverflow
         grabCursor
         breakpoints={{
-640: {
+          640: {
             slidesPerView: 3,
             spaceBetween: 16,
           },
