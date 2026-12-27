@@ -183,7 +183,7 @@ export default function ProductVariantsEditor({
 
             {options.length === 0 && (
               <p className="rounded-lg bg-[var(--color-surface-2)] p-3 text-xs text-[var(--color-text-muted)]">
-                برای شروع، رنگ، سایز یا یک ویژگی دلخواه اضافه کن.
+                برای شروع، یکی از ویژگی‌های مجاز این دسته را انتخاب کن.
               </p>
             )}
 
@@ -227,7 +227,7 @@ export default function ProductVariantsEditor({
               ? `تعداد ترکیب‌ها بیش از ${MAX_VARIANTS} است. مقادیر را کاهش بده.`
               : items.length
                 ? `${items.length.toLocaleString("fa-IR")} ترکیب ساخته شده است. می‌توانی ترکیب‌های ناموجود را از فهرست حذف کنی.`
-                : "برای ساخت ترکیب‌ها، نام ویژگی و حداقل یک مقدار برای هر ویژگی وارد کن."}
+                : "برای ساخت ترکیب‌ها، برای هر ویژگی حداقل یک مقدار وارد کن."}
           </div>
 
           {items.length > 0 && (
