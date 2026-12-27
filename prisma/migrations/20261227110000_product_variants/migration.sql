@@ -33,7 +33,7 @@ UPDATE "CartItem" c SET "variantId" = v."id"
 FROM "ProductVariant" v
 WHERE v."productId" = c."productId" AND v."isDefault" = true;
 ALTER TABLE "CartItem" ALTER COLUMN "variantId" SET NOT NULL;
-ALTER TABLE "CartItem" DROP CONSTRAINT "CartItem_userId_productId_key";
+DROP INDEX IF EXISTS "CartItem_userId_productId_key";
 ALTER TABLE "CartItem" ADD CONSTRAINT "CartItem_variantId_fkey"
   FOREIGN KEY ("variantId") REFERENCES "ProductVariant"("id")
   ON DELETE CASCADE ON UPDATE CASCADE;
