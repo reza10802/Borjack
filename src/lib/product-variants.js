@@ -42,7 +42,7 @@ function makeOptionKey(options) {
  * Shape:
  * { enabled, options:[{name,values:[]}], items:[{options,sku,basePrice,discount,stock,image}] }
  */
-export function normalizeVariantPayload(input, fallback = {}) {
+export function normalizeVariantPayload(input, fallback = {}, allowedAttributes = null) {
   if (input === undefined) return null;
 
   if (!input || typeof input !== "object" || Array.isArray(input)) {
@@ -111,6 +111,16 @@ export function normalizeVariantPayload(input, fallback = {}) {
     throw new ProductVariantInputError("حداقل یک و حداکثر پنج ویژگی انتخابی تعریف کنید.");
   }
 
+  const allowedOptionNames = Array.isArray(allowedAttributes)
+    ? new Set(allowedAttributes.map((name) => cleanText(name, 60).toLocaleLowerCase("fa")))
+    : null;
+
+  if (allowedOptionNames && allowedOptionNames.size === 0) {
+    throw new ProductVariantInputError(
+      "برای دسته‌بندی انتخاب‌شده هیچ ویژگی قابل انتخابی تعریف نشده است."
+    );
+  }
+
   const options = [];
   const optionNames = new Set();
 
@@ -120,6 +130,11 @@ export function normalizeVariantPayload(input, fallback = {}) {
       throw new ProductVariantInputError("نام هر ویژگی انتخابی الزامی است.");
     }
     const normalizedName = name.toLocaleLowerCase("fa");
+    if (allowedOptionNames && !allowedOptionNames.has(normalizedName)) {
+      throw new ProductVariantInputError(
+        `ویژگی «${name}» در تنظیمات دسته‌بندی این کالا مجاز نیست.`
+      );
+    }
     if (optionNames.has(normalizedName)) {
       throw new ProductVariantInputError("نام ویژگی‌های انتخابی نباید تکراری باشد.");
     }
