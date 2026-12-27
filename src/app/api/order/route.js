@@ -1766,7 +1766,7 @@ export async function POST(req) {
         return NextResponse.json(
           {
             error:
-              "تنوع، موجودی، قیمت یا اطلاعات فروشنده یکی از کالاها تغییر کرده است. لطفاً سبد خرید را تازه‌سازی و دوباره بررسی کنید.",
+              "تنوع، تنوع، موجودی، قیمت یا اطلاعات فروشنده یکی از کالاها تغییر کرده است. لطفاً سبد خرید را تازه‌سازی و دوباره بررسی کنید.",
             productId: updateResult.productId,
           },
           { status: 409 },
@@ -2019,6 +2019,7 @@ export async function POST(req) {
 
     if (
       createResult.type === "STOCK_CHANGED" ||
+      createResult.type === "VARIANT_CHANGED" ||
       createResult.type === "PRICE_CHANGED" ||
       createResult.type === "TOTAL_CHANGED" ||
       createResult.type === "SELLER_CHANGED" ||
