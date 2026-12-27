@@ -48,6 +48,17 @@ ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_variantId_fkey"
   FOREIGN KEY ("variantId") REFERENCES "ProductVariant"("id")
   ON DELETE SET NULL ON UPDATE CASCADE;
 
+-- Backfill historical order lines as the default variant so outstanding
+-- reservations/payments continue to consume and release the same inventory.
+UPDATE "OrderItem" oi
+SET
+  "variantId" = v."id",
+  "variantOptionsAtPurchase" = '{}'::jsonb
+FROM "ProductVariant" v
+WHERE v."productId" = oi."productId"
+  AND v."isDefault" = true
+  AND oi."variantId" IS NULL;
+
 CREATE UNIQUE INDEX "ProductVariant_productId_optionKey_key" ON "ProductVariant"("productId", "optionKey");
 CREATE UNIQUE INDEX "ProductVariant_productId_sku_key" ON "ProductVariant"("productId", "sku");
 CREATE INDEX "ProductVariant_productId_isActive_idx" ON "ProductVariant"("productId", "isActive");
