@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireSupplier, logAction } from "@/lib/auth";
+import { getCategoryVariantAttributes } from "@/lib/category-variant-attributes";
 import {
   normalizeVariantPayload,
   syncProductVariants,
@@ -38,14 +39,22 @@ export async function POST(req, { params }) {
           deletedAt: null,
         },
         select: {
-          id: true, title: true, basePrice: true, commissionPercent: true,
+          id: true, title: true, categoryId: true, basePrice: true, commissionPercent: true,
           price: true, originalPrice: true, discount: true, stock: true,
           reservedStock: true,
         },
       });
       if (!product) return { type: "NOT_FOUND" };
 
-      const normalized = normalizeVariantPayload(body, product);
+      const allowedAttributes = await getCategoryVariantAttributes(
+        tx,
+        product.categoryId
+      );
+      const normalized = normalizeVariantPayload(
+        body,
+        product,
+        allowedAttributes
+      );
       const variants = await syncProductVariants(tx, productId, normalized);
       return { type: "UPDATED", product, variants };
     });
