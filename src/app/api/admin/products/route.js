@@ -8,6 +8,11 @@ import {
   calculateProductPricing,
   PricingError,
 } from "@/lib/pricing";
+import {
+  normalizeVariantPayload,
+  syncProductVariants,
+  ProductVariantInputError,
+} from "@/lib/product-variants";
 
 // تبدیل امن پارامترهای صفحه‌بندی
 function toInt(value, fallback, min, max) {
@@ -315,63 +320,69 @@ export async function POST(req) {
 
     const slug = await generateUniqueSlug(title);
 
-    const product = await prisma.product.create({
-      data: {
-        title: title.trim(),
-        slug,
+    const product = await prisma.$transaction(async (tx) => {
+      const createdProduct = await tx.product.create({
+        data: {
+          title: title.trim(),
+          slug,
 
-        // قیمت‌ها و کمیسیون محاسبه‌شده توسط سرور
-        price: pricing.price,
-        originalPrice: pricing.originalPrice,
-        discount: pricing.discount,
-        basePrice: pricing.basePrice,
-        commissionPercent: pricing.commissionPercent,
+          // قیمت‌ها و کمیسیون محاسبه‌شده توسط سرور
+          price: pricing.price,
+          originalPrice: pricing.originalPrice,
+          discount: pricing.discount,
+          basePrice: pricing.basePrice,
+          commissionPercent: pricing.commissionPercent,
 
-        categoryId: finalCategoryId,
-        image: image.trim(),
-        description: description.trim(),
-        stock: finalStock,
+          categoryId: finalCategoryId,
+          image: image.trim(),
+          description: description.trim(),
+          stock: finalStock,
 
-        // مالکیت تأییدشده توسط ADMIN
-        supplierId,
+          // مالکیت تأییدشده توسط ADMIN
+          supplierId,
 
-        // محصولات ایجادشده توسط ADMIN تأییدشده هستند.
-        reviewStatus: "APPROVED",
-        reviewNote: null,
+          // محصولات ایجادشده توسط ADMIN تأییدشده هستند.
+          reviewStatus: "APPROVED",
+          reviewNote: null,
 
-        // تأمین‌کننده غیرفعال نمی‌تواند محصول منتشرشده داشته باشد.
-        isPublished: supplier
-          ? supplier.isActive
-          : true,
+          // تأمین‌کننده غیرفعال نمی‌تواند محصول منتشرشده داشته باشد.
+          isPublished: supplier ? supplier.isActive : true,
 
-        images: {
-          create: gallery.map((url) => ({
-            url: url.trim(),
-          })),
-        },
+          images: {
+            create: gallery.map((url) => ({ url: url.trim() })),
+          },
 
-        specs: {
-          create: normalizedSpecs,
-        },
-      },
-      include: {
-        category: {
-          select: {
-            id: true,
-            title: true,
+          specs: {
+            create: normalizedSpecs,
           },
         },
-        images: true,
-        specs: true,
-        supplier: {
-          select: {
-            id: true,
-            name: true,
-            isActive: true,
+      });
+
+      if (Object.hasOwn(body, "variants")) {
+        const normalizedVariants = normalizeVariantPayload(
+          body.variants,
+          createdProduct
+        );
+        await syncProductVariants(tx, createdProduct.id, normalizedVariants);
+      }
+
+      return tx.product.findUnique({
+        where: { id: createdProduct.id },
+        include: {
+          category: {
+            select: { id: true, title: true },
+          },
+          images: true,
+          specs: true,
+          variants: {
+            orderBy: [{ isDefault: "desc" }, { id: "asc" }],
+          },
+          supplier: {
+            select: { id: true, name: true, isActive: true },
           },
         },
-      },
-    });
+      });
+    });;
 
     // ثبت جزئیات مالی محصول در لاگ مدیریتی
     await logAction({
@@ -409,6 +420,10 @@ export async function POST(req) {
       message: error?.message,
       code: error?.code,
     });
+
+    if (error instanceof ProductVariantInputError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
 
     if (error?.message === "INVALID_PRODUCT_SLUG") {
       return NextResponse.json(
