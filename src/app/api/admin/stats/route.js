@@ -14,7 +14,7 @@ export async function GET() {
       where: {
         deletedAt: null,
       },
-    }), ,
+    }),
     prisma.user.count(),
     prisma.order.count({
       where: {
