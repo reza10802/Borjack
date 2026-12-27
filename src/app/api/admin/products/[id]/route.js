@@ -387,6 +387,7 @@ export async function PATCH(req, { params }) {
       "basePrice",
       "discount",
       "stock",
+      "variants",
     ];
 
     const unknownKeys = Object.keys(body).filter(
