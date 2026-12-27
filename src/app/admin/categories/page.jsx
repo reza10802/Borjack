@@ -520,7 +520,7 @@ export default function AdminCategories() {
     }
 
     const variantAttributes = (form.variantAttributes || [])
-      .map((item) => String(item || "").trim().replace(/\\s+/g, " "))
+      .map((item) => String(item || "").trim().replace(/\s+/g, " "))
       .filter(Boolean);
 
     const normalizedVariantAttributes = variantAttributes.map((item) =>
@@ -931,7 +931,7 @@ export default function AdminCategories() {
               <button
                 type="button"
                 onClick={() => {
-                  const name = newVariantAttribute.trim().replace(/\\s+/g, " ");
+                  const name = newVariantAttribute.trim().replace(/\s+/g, " ");
                   if (!name) return;
                   const current = form.variantAttributes || [];
                   if (current.some((item) => item.toLocaleLowerCase("fa") === name.toLocaleLowerCase("fa"))) {
@@ -985,7 +985,7 @@ export default function AdminCategories() {
           </section>
 
           {/* فعال بودن */}
-          <label className (
+          <label className="
             flex cursor-pointer items-center gap-3
             rounded-xl border border-[var(--color-border)]
             p-4 transition hover:bg-[var(--color-surface-2)]
