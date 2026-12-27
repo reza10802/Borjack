@@ -215,6 +215,24 @@ export async function GET(req, { params }) {
 
         specs: true,
 
+        variants: {
+          where: { isActive: true },
+          orderBy: [{ isDefault: "desc" }, { price: "asc" }, { id: "asc" }],
+          select: {
+            id: true,
+            sku: true,
+            image: true,
+            options: true,
+            price: true,
+            originalPrice: true,
+            discount: true,
+            stock: true,
+            reservedStock: true,
+            isDefault: true,
+            isActive: true,
+          },
+        },
+
         tags: {
           include: {
             tag: true,
@@ -444,6 +462,15 @@ export async function GET(req, { params }) {
         product.image,
 
       availableStock: getAvailableStock(product),
+
+      // Only safe, purchasable variant data is exposed to the storefront.
+      variants: (product.variants || []).map((variant) => {
+        const { reservedStock, ...publicVariant } = variant;
+        return {
+          ...publicVariant,
+          availableStock: Math.max(0, Number(variant.stock) - Number(reservedStock)),
+        };
+      }),
 
       isWishlisted: user
         ? product.wishlistItems.length > 0
