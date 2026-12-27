@@ -1503,6 +1503,7 @@ export default function AdminProductsPage() {
       description: form.description.trim(),
       stock: requestedStock,
       specs: cleanSpecs,
+      variants: form.variants || { enabled: false, options: [], items: [] },
 
       ...(editingProduct
         ? {}
@@ -1540,26 +1541,7 @@ export default function AdminProductsPage() {
         setPage(1);
       }
 
-      const variantProductId = editingProduct?.id ?? data.product?.id;
-      if (!variantProductId) {
-        setFormError("محصول ذخیره شد، اما شناسه آن برای ثبت تنوع‌ها دریافت نشد.");
-        return;
-      }
-
-      const variantsResponse = await fetch(
-        "/api/admin/products/" + variantProductId + "/variants",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(form.variants || { enabled: false, options: [], items: [] }),
-        }
-      );
-      const variantsData = await variantsResponse.json().catch(() => ({}));
-      if (!variantsResponse.ok) {
-        setReloadKey((current) => current + 1);
-        setFormError("اطلاعات اصلی محصول ذخیره شد، اما تنوع‌ها ثبت نشدند: " + (variantsData.error || "خطای نامشخص"));
-        return;
-      }
+      // Product data and variants are committed atomically by the API.
 
       // فهرست و شمارنده‌ها بعد از ذخیره از سرور همگام می‌شوند.
       setReloadKey((current) => current + 1);
