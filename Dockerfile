@@ -97,13 +97,13 @@ RUN printf '%s\n' \
     && apt-get install -y --no-install-recommends ca-certificates \
     && printf '%s\n' \
       'Types: deb' \
-      'URIs: https://mirror.novin.cloud/debian/' \
+      'URIs: https://mirror.famaserver.com/debian/' \
       'Suites: bookworm bookworm-updates' \
       'Components: main' \
       'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg' \
       '' \
       'Types: deb' \
-      'URIs: https://mirror.novin.cloud/debian-security/' \
+      'URIs: https://security.debian.org/debian-security/' \
       'Suites: bookworm-security' \
       'Components: main' \
       'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg' \
