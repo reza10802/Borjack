@@ -7,11 +7,16 @@ FROM rockylinux/rockylinux:8-ubi-init AS sharp-libvips-builder
 ENV \
   RUSTUP_HOME="/usr/local/rustup" \
   CARGO_HOME="/usr/local/cargo" \
+  RUSTUP_DIST_SERVER="https://mirror.novin.cloud/rustup" \
+  RUSTUP_UPDATE_ROOT="https://mirror.novin.cloud/rustup/rustup" \
   PATH="/usr/local/cargo/bin:/opt/rh/gcc-toolset-15/root/usr/bin:$PATH"
 
 # The required compiler and Python packages are provided by Rocky Linux 8
 # AppStream/PowerTools. Avoid EPEL's external metalink, which can stall builds.
 RUN \
+  sed -e 's|^mirrorlist=|#mirrorlist=|g' \
+      -e 's|^#baseurl=http://dl.rockylinux.org/$contentdir|baseurl=https://mirror.novin.cloud/rocky|g' \
+      -i /etc/yum.repos.d/rocky*.repo && \
   dnf install -y --setopt=tsflags=nodocs dnf-plugins-core && \
   dnf config-manager --set-enabled powertools && \
   dnf install -y --setopt=tsflags=nodocs \
@@ -22,7 +27,8 @@ RUN \
   curl https://sh.rustup.rs -sSf | sh -s -- -y \
     --no-modify-path --profile minimal --default-toolchain nightly && \
   cargo install cargo-c --locked && \
-  pip3.12 install meson ninja
+  pip3.12 install --disable-pip-version-check --retries 3 --timeout 60 \
+    --index-url https://mirror-pypi.runflare.com/simple meson ninja
 
 RUN git clone --depth 1 --branch v1.3.5 https://github.com/lovell/sharp-libvips.git /packaging
 
@@ -78,7 +84,11 @@ FROM node:22-bookworm-slim AS base
 ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 
-RUN apt-get update -y \
+RUN sed -i \
+      -e 's|http://deb.debian.org/debian|https://mirror.novin.cloud/debian|g' \
+      -e 's|https://deb.debian.org/debian|https://mirror.novin.cloud/debian|g' \
+      /etc/apt/sources.list.d/debian.sources \
+    && apt-get update -y \
     && apt-get install -y --no-install-recommends openssl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
