@@ -274,7 +274,7 @@ export default function ProductVariantsEditor({
             )}
 
             {options.map((option, index) => (
-              <div key={index} className="grid gap-3 rounded-xl border border-[var(--color-border)] p-3 sm:grid-cols-[minmax(120px,0.8fr)_minmax(180px,2fr)_auto]">
+              <div key={option.name} className="grid gap-3 rounded-xl border border-[var(--color-border)] p-3 sm:grid-cols-[minmax(120px,0.8fr)_minmax(180px,2fr)_auto]">
                 <div className="block min-w-0">
                   <span className="mb-1 block text-xs text-[var(--color-text-muted)]">ویژگی انتخاب‌شده</span>
                   <div className="rounded-lg bg-[var(--color-surface-2)] px-3 py-2 text-sm font-medium text-[var(--color-text)]">
