@@ -150,6 +150,7 @@ export async function PATCH(req, { params }) {
     }
 
     const updateData = {};
+    let commissionPercentOverride = null;
 
     if (hasStock) {
       const stock = Number(body.stock);
@@ -214,7 +215,7 @@ export async function PATCH(req, { params }) {
         where: { id: auth.user.id },
         select: { commissionPercentOverride: true },
       });
-      const commissionPercentOverride =
+      commissionPercentOverride =
         supplierPricingSettings?.commissionPercentOverride ?? null;
 
       let pricing;
