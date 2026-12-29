@@ -44,10 +44,10 @@ if content.count(cleanup) != 1:
     raise SystemExit("Expected libvips pkg-config cleanup command was not found exactly once.")
 content = content.replace(cleanup, replacement, 1)
 
-# libwebp's Google Storage download was returning a non-gzip response in the
-# Docker build. Use the upstream project's GitHub mirror for the same tag.
+# Use the official libwebp release archive: it includes the upstream
+# configure script expected by sharp-libvips/build/posix.sh.
 webp_url = "$CURL https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-${VERSION_WEBP}.tar.gz"
-webp_url_github = "$CURL https://github.com/webmproject/libwebp/archive/refs/tags/v${VERSION_WEBP}.tar.gz"
+webp_url_github = "$CURL https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-${VERSION_WEBP}.tar.gz"
 if content.count(webp_url) != 1:
     raise SystemExit("Expected libwebp download URL was not found exactly once.")
 content = content.replace(webp_url, webp_url_github, 1)
