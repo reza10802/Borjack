@@ -160,6 +160,9 @@ COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/src/generated/prisma ./src/generated/prisma
 # Next output tracing may omit the custom source-built binary, so copy Sharp explicitly.
 COPY --from=builder --chown=node:node /app/node_modules/sharp ./node_modules/sharp
+COPY --from=builder --chown=node:node /app/node_modules/@img/colour ./node_modules/@img/colour
+COPY --from=builder --chown=node:node /app/node_modules/detect-libc ./node_modules/detect-libc
+COPY --from=builder --chown=node:node /app/node_modules/semver ./node_modules/semver
 
 USER node
 
