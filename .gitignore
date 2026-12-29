@@ -63,3 +63,5 @@ FutureTask.txt
 /prisma/seed.js
 /prisma/seed/
 /local-only/
+# Local Sharp CPU-compatibility experiments
+/.sharp-cpu-test/
