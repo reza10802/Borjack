@@ -2,7 +2,7 @@
 
 # Build libvips for the VPS x86-64-v1 CPU. The upstream sharp-libvips
 # Dockerfile uses -march=nehalem (SSE4.2); this build uses the x86-64 baseline.
-FROM rockylinux/rockylinux:8-ubi-init AS sharp-libvips-builder
+FROM rockylinux/rockylinux:9-ubi-init AS sharp-libvips-builder
 
 ENV \
   RUSTUP_HOME="/usr/local/rustup" \
@@ -11,14 +11,14 @@ ENV \
   RUSTUP_UPDATE_ROOT="https://mirror.novin.cloud/rustup/rustup" \
   PATH="/usr/local/cargo/bin:/opt/rh/gcc-toolset-15/root/usr/bin:$PATH"
 
-# The required compiler and Python packages are provided by Rocky Linux 8
-# AppStream/PowerTools. Avoid EPEL's external metalink, which can stall builds.
+# Use Rocky Linux 9: its supported Expat runtime matches the Python 3.12 build.
+# Compiler packages are supplied by AppStream/CRB; avoid EPEL metalinks.
 RUN \
   sed -e 's|^mirrorlist=|#mirrorlist=|g' \
       -e 's|^#baseurl=http://dl.rockylinux.org/$contentdir|baseurl=https://mirror.novin.cloud/rocky|g' \
       -i /etc/yum.repos.d/rocky*.repo && \
   dnf install -y --setopt=tsflags=nodocs dnf-plugins-core && \
-  dnf config-manager --set-enabled powertools && \
+  dnf config-manager --set-enabled crb && \
   dnf install -y --setopt=tsflags=nodocs \
     autoconf automake bzip2 cmake curl-devel findutils \
     gcc-toolset-15-gcc gcc-toolset-15-gcc-c++ gettext git gperf jq make nasm \
