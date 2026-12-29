@@ -1,9 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# 1. Base: محیط پایه
 FROM node:22-bookworm-slim AS base
 
-# آدرس پیش‌فرض برای محیط محلی
 ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 
@@ -15,7 +13,7 @@ WORKDIR /app
 
 FROM base AS deps
 
-# Use a patched npm version for cross-platform lockfile handling
+# Keep the npm version consistent across local Windows and Linux builds.
 RUN npm install --global npm@11.16.0 \
     --registry=https://package-mirror.liara.ir/repository/npm/ \
     && npm --version
@@ -27,7 +25,7 @@ COPY prisma.config.ts ./
 ENV DATABASE_URL="postgresql://build:build@localhost:5432/build"
 
 RUN --mount=type=cache,target=/root/.npm npm ci --registry=https://package-mirror.liara.ir/repository/npm/
-# 3. Builder: ساخت نسخه Production
+
 FROM base AS builder
 
 COPY --from=deps /app/node_modules ./node_modules
@@ -43,15 +41,23 @@ ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_TURNSTILE_SITE_KEY}
 ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN npx prisma generate
+
+# Force the fallback path in a controlled test. The VPS CPU does not support
+# SSE4.2, while Docker Desktop build machines commonly do.
+RUN node ops/docker/smoke-sharp-wasm.mjs
+
 RUN JWT_SECRET="docker-build-only-not-a-real-secret-change-at-runtime" npm run build
 
-# 4. Runner: محیط نهایی اجرا
 FROM base AS runner
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV HOSTNAME="0.0.0.0"
 ENV PORT=3000
+ENV UPLOAD_DIR="/var/borjak-uploads"
+
+RUN mkdir -p /var/borjak-uploads \
+    && chown node:node /var/borjak-uploads
 
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/standalone ./
@@ -61,5 +67,8 @@ COPY --from=builder --chown=node:node /app/src/generated/prisma ./src/generated/
 USER node
 
 EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=5 \
+    CMD node -e "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["node", "server.js"]
