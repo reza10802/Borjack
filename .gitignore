@@ -45,6 +45,8 @@ next-env.d.ts
 /src/generated/prisma
 android-twa/android.keystore
 .env.docker
+.env.docker.production
+/release/
 
 #images
 /storage/
