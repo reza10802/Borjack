@@ -42,11 +42,14 @@ if content.count(cleanup) != 1:
     raise SystemExit("Expected libvips pkg-config cleanup command was not found exactly once.")
 content = content.replace(cleanup, replacement, 1)
 
-tar_list = "  include \\\\\\n  lib \\\\\\n  *.json \\\\\\n  THIRD-PARTY-NOTICES.md"
-tar_replacement = "  include \\\\\\n  lib \\\\\\n  pkgconfig \\\\\\n  *.json \\\\\\n  THIRD-PARTY-NOTICES.md"
-if content.count(tar_list) != 1:
-    raise SystemExit("Expected libvips artifact tar list was not found exactly once.")
-content = content.replace(tar_list, tar_replacement, 1)
+lines = content.splitlines(keepends=True)
+tar_start = next(i for i, line in enumerate(lines) if line.startswith("tar chzf "))
+lib_line = next(
+    i for i in range(tar_start, min(tar_start + 10, len(lines)))
+    if lines[i].strip().startswith("lib ")
+)
+lines.insert(lib_line + 1, lines[lib_line].replace("lib", "pkgconfig", 1))
+content = "".join(lines)
 
 path.write_text(content)
 PY
@@ -102,6 +105,8 @@ RUN apt-get update -y \
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+
+RUN mkdir -p /opt/vips/lib
 
 COPY --from=sharp-libvips-builder /packaging/sharp-libvips-linux-x64.tar.gz /tmp/sharp-libvips-linux-x64.tar.gz
 COPY --from=sharp-libvips-builder /compat/lib/libstdc++.so.6 /opt/vips/lib/libstdc++.so.6
