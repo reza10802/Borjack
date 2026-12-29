@@ -95,7 +95,7 @@ RUN printf '%s\n' \
     && apt-get install -y --no-install-recommends ca-certificates \
     && printf '%s\n' \
       'Types: deb' \
-      'URIs: https://mirror.famaserver.com/debian/' \
+      'URIs: http://mirror.famaserver.com/debian/' \
       'Suites: bookworm bookworm-updates' \
       'Components: main' \
       'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg' \
