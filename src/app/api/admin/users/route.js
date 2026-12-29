@@ -29,6 +29,7 @@ export async function GET(req) {
       phone: true,
       role: true,
       isActive: true,
+      commissionPercentOverride: true,
       createdAt: true,
       _count: {
         select: {
