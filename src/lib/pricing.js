@@ -20,7 +20,7 @@ export class PricingError extends Error {
   }
 }
 
-export function getCommissionPercent(basePrice) {
+export function getCommissionPercent(basePrice, commissionPercentOverride = null) {
   if (
     !Number.isSafeInteger(basePrice) ||
     basePrice <= 0 ||
@@ -30,6 +30,21 @@ export function getCommissionPercent(basePrice) {
       "INVALID_BASE_PRICE",
       "قیمت پایه باید یک عدد صحیح و مثبت باشد."
     );
+  }
+
+  if (commissionPercentOverride !== null) {
+    if (
+      !Number.isSafeInteger(commissionPercentOverride) ||
+      commissionPercentOverride < 0 ||
+      commissionPercentOverride > 100
+    ) {
+      throw new PricingError(
+        "INVALID_COMMISSION_PERCENT",
+        "درصد کمیسیون دستی باید عددی صحیح بین صفر تا ۱۰۰ باشد."
+      );
+    }
+
+    return commissionPercentOverride;
   }
 
   const tier = COMMISSION_TIERS.find(
@@ -72,6 +87,7 @@ function calculateCustomerPrice(
 export function calculateProductPricing({
   basePrice,
   discount = 0,
+  commissionPercentOverride = null,
 }) {
   if (
     !Number.isSafeInteger(basePrice) ||
@@ -95,9 +111,9 @@ export function calculateProductPricing({
     );
   }
 
-  // درصد کمیسیون بر اساس قیمت اولیه تعیین می‌شود.
+  // کمیسیون دستی فروشنده در اولویت است؛ در غیر این صورت از پلکان پیش‌فرض استفاده می‌شود.
   const commissionPercent =
-    getCommissionPercent(basePrice);
+    getCommissionPercent(basePrice, commissionPercentOverride);
 
   const base = BigInt(basePrice);
   const percent = BigInt(discount);
