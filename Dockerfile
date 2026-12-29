@@ -1,5 +1,74 @@
 # syntax=docker/dockerfile:1
 
+# Build libvips for the VPS x86-64-v1 CPU. The upstream sharp-libvips
+# Dockerfile uses -march=nehalem (SSE4.2); this build uses the x86-64 baseline.
+FROM rockylinux/rockylinux:8-ubi-init AS sharp-libvips-builder
+
+ENV \
+  RUSTUP_HOME="/usr/local/rustup" \
+  CARGO_HOME="/usr/local/cargo" \
+  PATH="/usr/local/cargo/bin:/opt/rh/gcc-toolset-15/root/usr/bin:$PATH"
+
+RUN \
+  dnf update -y && \
+  dnf install -y epel-release && \
+  dnf config-manager --set-enabled powertools && \
+  dnf install -y --setopt=tsflags=nodocs \
+    autoconf automake bzip2 cmake curl-devel findutils \
+    gcc-toolset-15-gcc gcc-toolset-15-gcc-c++ gettext git gperf jq make nasm \
+    openssl-devel patch pkgconf python3.12-pip tar xz \
+    && \
+  curl https://sh.rustup.rs -sSf | sh -s -- -y \
+    --no-modify-path --profile minimal --default-toolchain nightly && \
+  cargo install cargo-c --locked && \
+  pip3.12 install meson ninja
+
+RUN git clone --depth 1 --branch v1.3.5 https://github.com/lovell/sharp-libvips.git /packaging
+
+# Preserve pkg-config metadata in the build artifact for Sharp's native build.
+RUN python3.12 - <<'PY'
+from pathlib import Path
+
+path = Path("/packaging/build/posix.sh")
+content = path.read_text()
+
+cleanup = "rm -rf ${TARGET}/lib/{pkgconfig,.libs,*.la,cmake}"
+replacement = (
+    "mkdir -p ${TARGET}/pkgconfig && "
+    "cp -a ${TARGET}/lib/pkgconfig/. ${TARGET}/pkgconfig/ && "
+    cleanup
+)
+if content.count(cleanup) != 1:
+    raise SystemExit("Expected libvips pkg-config cleanup command was not found exactly once.")
+content = content.replace(cleanup, replacement, 1)
+
+tar_list = "  include \\\\\\n  lib \\\\\\n  *.json \\\\\\n  THIRD-PARTY-NOTICES.md"
+tar_replacement = "  include \\\\\\n  lib \\\\\\n  pkgconfig \\\\\\n  *.json \\\\\\n  THIRD-PARTY-NOTICES.md"
+if content.count(tar_list) != 1:
+    raise SystemExit("Expected libvips artifact tar list was not found exactly once.")
+content = content.replace(tar_list, tar_replacement, 1)
+
+path.write_text(content)
+PY
+
+ENV \
+  PKG_CONFIG="x86_64-linux-gnu-pkgconf --static" \
+  PLATFORM="linux-x64" \
+  CHOST="x86_64-redhat-linux" \
+  FLAGS="-march=x86-64 -mtune=generic" \
+  RUSTFLAGS="-Zlocation-detail=none -Zfmt-debug=none" \
+  MESON="--cross-file=/root/meson.ini"
+
+RUN cp /packaging/platforms/linux-x64/Toolchain.cmake /root/Toolchain.cmake && \
+    cp /packaging/platforms/linux-x64/meson.ini /root/meson.ini && \
+    cp /packaging/platforms/linux-x64/x86_64-linux-gnu-pkgconf /usr/bin/x86_64-linux-gnu-pkgconf && \
+    /packaging/build/posix.sh
+
+# The upstream libvips build uses GCC 15; include its C++ runtime in the final image.
+RUN mkdir -p /compat/lib && \
+    cp -L /opt/rh/gcc-toolset-15/root/usr/lib64/libstdc++.so.6 /compat/lib/libstdc++.so.6 && \
+    test -s /compat/lib/libstdc++.so.6
+
 FROM node:22-bookworm-slim AS base
 
 ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
@@ -13,7 +82,6 @@ WORKDIR /app
 
 FROM base AS deps
 
-# Keep the npm version consistent across local Windows and Linux builds.
 RUN npm install --global npm@11.16.0 \
     --registry=https://package-mirror.liara.ir/repository/npm/ \
     && npm --version
@@ -28,10 +96,34 @@ RUN --mount=type=cache,target=/root/.npm npm ci --registry=https://package-mirro
 
 FROM base AS builder
 
+RUN apt-get update -y \
+    && apt-get install -y --no-install-recommends build-essential python3 pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-ENV DATABASE_URL="postgresql://build:build@localhost:5432/build"
+COPY --from=sharp-libvips-builder /packaging/sharp-libvips-linux-x64.tar.gz /tmp/sharp-libvips-linux-x64.tar.gz
+COPY --from=sharp-libvips-builder /compat/lib/libstdc++.so.6 /opt/vips/lib/libstdc++.so.6
+
+RUN mkdir -p /opt/vips \
+    && tar -xzf /tmp/sharp-libvips-linux-x64.tar.gz -C /opt/vips \
+    && rm /tmp/sharp-libvips-linux-x64.tar.gz \
+    && sed -i 's|^prefix=/target$|prefix=/opt/vips|' /opt/vips/pkgconfig/*.pc \
+    && test "$(PKG_CONFIG_PATH=/opt/vips/pkgconfig pkg-config --modversion vips-cpp)" = "8.18.8"
+
+ENV PKG_CONFIG_PATH="/opt/vips/pkgconfig"
+ENV LD_LIBRARY_PATH="/opt/vips/lib"
+ENV SHARP_FORCE_GLOBAL_LIBVIPS=1
+ENV CFLAGS="-march=x86-64 -mtune=generic"
+ENV CXXFLAGS="-march=x86-64 -mtune=generic"
+
+# Sharp 0.35.x requires node-addon-api and node-gyp for its documented source build.
+RUN npm install --no-save --package-lock=false --ignore-scripts \
+      node-addon-api@8.9.2 node-gyp@12.4.0 \
+      --registry=https://package-mirror.liara.ir/repository/npm/ \
+    && npm explore sharp -- npm run build \
+    && node ops/docker/smoke-sharp-native.mjs
 
 ARG NEXT_PUBLIC_SITE_URL=https://borjak.site
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
@@ -41,7 +133,6 @@ ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_TURNSTILE_SITE_KEY}
 ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN npx prisma generate
-
 RUN JWT_SECRET="docker-build-only-not-a-real-secret-change-at-runtime" npm run build
 
 FROM base AS runner
@@ -51,17 +142,24 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV HOSTNAME="0.0.0.0"
 ENV PORT=3000
 ENV UPLOAD_DIR="/var/borjak-uploads"
+ENV LD_LIBRARY_PATH="/opt/vips/lib"
 
 RUN mkdir -p /var/borjak-uploads \
-    && chown node:node /var/borjak-uploads
+    && chown node:node /var/borjak-uploads \
+    && mkdir -p /opt/vips
 
+COPY --from=builder --chown=node:node /opt/vips /opt/vips
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/src/generated/prisma ./src/generated/prisma
-
+# Next output tracing may omit the custom source-built binary, so copy Sharp explicitly.
+COPY --from=builder --chown=node:node /app/node_modules/sharp ./node_modules/sharp
 
 USER node
+
+# Exercise the exact final runtime filesystem and shared libraries during build.
+RUN node --input-type=module -e "import sharp from 'sharp'; const input = await sharp({create:{width:64,height:64,channels:3,background:{r:220,g:120,b:40}}}).png().toBuffer(); const out = await sharp(input).resize(32,32).webp().toBuffer(); const meta = await sharp(out).metadata(); if(meta.format !== 'webp' || meta.width !== 32 || meta.height !== 32) process.exit(1); console.log({sharp:sharp.versions.sharp,vips:sharp.versions.vips,format:meta.format,width:meta.width,height:meta.height});"
 
 EXPOSE 3000
 
