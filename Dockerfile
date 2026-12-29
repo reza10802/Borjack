@@ -44,13 +44,11 @@ if content.count(cleanup) != 1:
     raise SystemExit("Expected libvips pkg-config cleanup command was not found exactly once.")
 content = content.replace(cleanup, replacement, 1)
 
-# Use the official libwebp release archive: it includes the upstream
-# configure script expected by sharp-libvips/build/posix.sh.
-webp_url = "$CURL https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-${VERSION_WEBP}.tar.gz"
-webp_url_github = "$CURL https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-${VERSION_WEBP}.tar.gz"
-if content.count(webp_url) != 1:
-    raise SystemExit("Expected libwebp download URL was not found exactly once.")
-content = content.replace(webp_url, webp_url_github, 1)
+# Keep the official libwebp release archive: sharp-libvips expects its
+# generated configure script, which is not present in the GitHub source snapshot.
+webp_release = "$CURL https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-${VERSION_WEBP}.tar.gz"
+if content.count(webp_release) != 1:
+    raise SystemExit("Expected official libwebp release download was not found exactly once.")
 
 # Make failed HTTP downloads and failed archive pipelines stop with a useful error.
 pipefail_line = "set -e\n"
