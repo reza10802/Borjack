@@ -520,7 +520,7 @@ export async function PATCH(req, { params }) {
 
       if (
         !Array.isArray(gallery) ||
-        gallery.length > 7 ||
+        gallery.length > 8 ||
         gallery.some(
           (url) =>
             typeof url !== "string" || !url.trim(),
