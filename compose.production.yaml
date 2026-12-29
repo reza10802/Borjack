@@ -9,6 +9,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env.docker.production}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env.docker.production}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.docker.production}
+      PGDATA: /var/lib/postgresql/data
     volumes:
       - borjak_postgres_data:/var/lib/postgresql/data
     networks:
