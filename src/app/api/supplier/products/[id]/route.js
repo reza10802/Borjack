@@ -224,10 +224,10 @@ export async function PATCH(req, { params }) {
         throw error;
       }
 
-      // تصویر اصلی جداگانه است؛ حداکثر ۴ تصویر گالری
+      // تصویر اصلی جداگانه است؛ حداکثر ۷ تصویر گالری
       if (
         !Array.isArray(gallery) ||
-        gallery.length > 4 ||
+        gallery.length > 7 ||
         gallery.some(
           (url) => typeof url !== "string" || !url.trim(),
         )
