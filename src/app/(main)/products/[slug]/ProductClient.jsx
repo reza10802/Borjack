@@ -413,7 +413,7 @@ export default function ProductPage({ product }) {
                                         setLoadedImageUrl(currentImageUrl);
                                     }}
                                     className={`
-                                        object-cover hover:scale-105 transition-all duration-500
+                                        scale-[1.06] object-cover hover:scale-[1.1] transition-all duration-500
                                         ${imageLoaded ? "opacity-100" : "opacity-0"}
                                     `}
                                 />
