@@ -1,8 +1,94 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 const MAX_VARIANTS = 300;
+const MAX_VALUES_PER_OPTION = 40;
+
+function OptionValuesEditor({ values = [], onChange }) {
+  const [draft, setDraft] = useState("");
+
+  const addValue = () => {
+    const value = draft.trim();
+    if (!value) return;
+
+    const duplicate = values.some(
+      (item) => String(item).trim().toLocaleLowerCase("fa") ===
+        value.toLocaleLowerCase("fa")
+    );
+
+    if (duplicate || values.length >= MAX_VALUES_PER_OPTION) {
+      setDraft("");
+      return;
+    }
+
+    onChange([...values, value]);
+    setDraft("");
+  };
+
+  const removeValue = (index) => {
+    onChange(values.filter((_, itemIndex) => itemIndex !== index));
+  };
+
+  return (
+    <div className="min-w-0">
+      <div className="flex flex-wrap gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-2">
+        {values.map((value, index) => (
+          <span
+            key={`${value}-${index}`}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-accent)]/10 px-3 py-1.5 text-xs font-medium text-[var(--color-text)]"
+          >
+            {value}
+            <button
+              type="button"
+              onClick={() => removeValue(index)}
+              aria-label={`حذف مقدار ${value}`}
+              className="rounded-full px-1 text-[var(--color-text-muted)] hover:bg-red-500/10 hover:text-red-600"
+            >
+              ×
+            </button>
+          </span>
+        ))}
+
+        {values.length === 0 && (
+          <span className="px-1 py-1.5 text-xs text-[var(--color-text-muted)]">
+            هنوز مقداری اضافه نشده است.
+          </span>
+        )}
+      </div>
+
+      <div className="mt-2 flex gap-2">
+        <input
+          type="text"
+          value={draft}
+          maxLength={80}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              addValue();
+            }
+          }}
+          disabled={values.length >= MAX_VALUES_PER_OPTION}
+          placeholder="یک مقدار بنویس؛ مثلاً مشکی"
+          className="min-w-0 flex-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)]"
+        />
+        <button
+          type="button"
+          onClick={addValue}
+          disabled={!draft.trim() || values.length >= MAX_VALUES_PER_OPTION}
+          className="shrink-0 rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold hover:border-[var(--color-accent)] disabled:opacity-40"
+        >
+          افزودن
+        </button>
+      </div>
+
+      <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
+        با Enter یا دکمهٔ افزودن، هر مقدار جداگانه ثبت می‌شود. حداکثر ۴۰ مقدار.
+      </p>
+    </div>
+  );
+}
 
 function combinationKey(options) {
   return JSON.stringify(
@@ -195,18 +281,21 @@ export default function ProductVariantsEditor({
                     {option.name}
                   </div>
                 </div>
-                <label className="block min-w-0">
-                  <span className="mb-1 block text-xs text-[var(--color-text-muted)]">مقادیر (با کاما جدا کن)</span>
-                  <input
-                    value={(option.values || []).join("، ")}
-                    onChange={(event) => {
-                      const values = event.target.value.split(/[،,]/).map((part) => part.trim()).filter(Boolean);
-                      updateOptions(options.map((item, i) => i === index ? { ...item, values } : item));
-                    }}
-                    placeholder="مثلاً مشکی، سفید، آبی"
-                    className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)]"
+                <div className="block min-w-0">
+                  <span className="mb-1 block text-xs text-[var(--color-text-muted)]">
+                    مقادیر این ویژگی
+                  </span>
+                  <OptionValuesEditor
+                    values={option.values || []}
+                    onChange={(values) =>
+                      updateOptions(
+                        options.map((item, i) =>
+                          i === index ? { ...item, values } : item
+                        )
+                      )
+                    }
                   />
-                </label>
+                </div>
                 <div className="flex items-end">
                   <button type="button" onClick={() => updateOptions(options.filter((_, i) => i !== index))} className="w-full rounded-lg px-3 py-2 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30">
                     حذف
