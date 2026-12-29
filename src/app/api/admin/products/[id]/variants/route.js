@@ -33,8 +33,9 @@ export async function POST(req, { params }) {
       const product = await tx.product.findUnique({
         where: { id: productId },
         select: {
-          id: true, title: true, categoryId: true, basePrice: true, commissionPercent: true,
-          price: true, originalPrice: true, discount: true, stock: true,
+          id: true, title: true, categoryId: true, supplierId: true,
+          basePrice: true, commissionPercent: true, price: true,
+          originalPrice: true, discount: true, stock: true,
           reservedStock: true, deletedAt: true,
         },
       });
@@ -44,10 +45,19 @@ export async function POST(req, { params }) {
         tx,
         product.categoryId
       );
+      const supplierSettings = product.supplierId
+        ? await tx.user.findUnique({
+            where: { id: product.supplierId },
+            select: { commissionPercentOverride: true },
+          })
+        : null;
+      const commissionPercentOverride =
+        supplierSettings?.commissionPercentOverride ?? null;
       const normalized = normalizeVariantPayload(
         body,
         product,
-        allowedAttributes
+        allowedAttributes,
+        commissionPercentOverride
       );
       const variants = await syncProductVariants(tx, productId, normalized);
       return { type: "UPDATED", product, variants };
