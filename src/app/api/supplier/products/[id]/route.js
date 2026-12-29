@@ -210,12 +210,20 @@ export async function PATCH(req, { params }) {
         return badRequest("اطلاعات محصول را به‌درستی وارد کنید");
       }
 
+      const supplierPricingSettings = await prisma.user.findUnique({
+        where: { id: auth.user.id },
+        select: { commissionPercentOverride: true },
+      });
+      const commissionPercentOverride =
+        supplierPricingSettings?.commissionPercentOverride ?? null;
+
       let pricing;
 
       try {
         pricing = calculateProductPricing({
           basePrice: finalBasePrice,
           discount: finalDiscount,
+          commissionPercentOverride,
         });
       } catch (error) {
         if (error instanceof PricingError) {
@@ -232,7 +240,7 @@ export async function PATCH(req, { params }) {
           (url) => typeof url !== "string" || !url.trim(),
         )
       ) {
-        return badRequest("حداکثر ۴ تصویر گالری مجاز است");
+        return badRequest("حداکثر ۸ تصویر گالری مجاز است");
       }
 
       if (!Array.isArray(specs)) {
@@ -396,7 +404,8 @@ export async function PATCH(req, { params }) {
         const normalizedVariants = normalizeVariantPayload(
           body.variants,
           product,
-          allowedAttributes
+          allowedAttributes,
+          commissionPercentOverride
         );
         await syncProductVariants(tx, id, normalizedVariants);
         product = await tx.product.findUnique({
