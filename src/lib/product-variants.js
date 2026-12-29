@@ -17,9 +17,18 @@ export class ProductVariantInputError extends Error {
 function cleanText(value, maxLength) {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
-function calculateVariantPricing(basePrice, discount, label = "این تنوع") {
+function calculateVariantPricing(
+  basePrice,
+  discount,
+  label = "این تنوع",
+  commissionPercentOverride = null
+) {
   try {
-    return calculateProductPricing({ basePrice, discount });
+    return calculateProductPricing({
+      basePrice,
+      discount,
+      commissionPercentOverride,
+    });
   } catch (error) {
     if (error instanceof PricingError) {
       throw new ProductVariantInputError(label + ": " + error.message);
@@ -42,7 +51,12 @@ function makeOptionKey(options) {
  * Shape:
  * { enabled, options:[{name,values:[]}], items:[{options,sku,basePrice,discount,stock,image}] }
  */
-export function normalizeVariantPayload(input, fallback = {}, allowedAttributes = null) {
+export function normalizeVariantPayload(
+  input,
+  fallback = {},
+  allowedAttributes = null,
+  commissionPercentOverride = null
+) {
   if (input === undefined) return null;
 
   if (!input || typeof input !== "object" || Array.isArray(input)) {
@@ -59,7 +73,12 @@ export function normalizeVariantPayload(input, fallback = {}, allowedAttributes 
       : 0;
 
     if (basePrice !== null) {
-      const pricing = calculateVariantPricing(basePrice, discount, "قیمت محصول");
+      const pricing = calculateVariantPricing(
+        basePrice,
+        discount,
+        "قیمت محصول",
+        commissionPercentOverride
+      );
       return [{
         optionKey: "__DEFAULT__",
         options: {},
@@ -233,7 +252,12 @@ export function normalizeVariantPayload(input, fallback = {}, allowedAttributes 
       );
     }
 
-    const pricing = calculateVariantPricing(basePrice, discount, "قیمت ترکیب شماره " + (index + 1));
+    const pricing = calculateVariantPricing(
+      basePrice,
+      discount,
+      "قیمت ترکیب شماره " + (index + 1),
+      commissionPercentOverride
+    );
     const image = cleanText(raw.image, 1000) || null;
 
     return {
