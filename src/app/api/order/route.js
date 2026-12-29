@@ -65,6 +65,9 @@ const ORDER_PRODUCT_SELECT = {
   commissionPercent: true,
   discount: true,
   supplierId: true,
+  supplier: {
+    select: { commissionPercentOverride: true },
+  },
   variants: {
     where: { isActive: true },
     select: {
@@ -137,6 +140,8 @@ function getProductFinancialSnapshot(product) {
     pricing = calculateProductPricing({
       basePrice,
       discount: Number(product.discount ?? 0),
+      commissionPercentOverride:
+        product.supplier?.commissionPercentOverride ?? null,
     });
 
     if (
