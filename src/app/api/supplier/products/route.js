@@ -118,8 +118,15 @@ export async function GET(req) {
       }),
     ]);
 
+    const supplierSettings = await prisma.user.findUnique({
+      where: { id: auth.user.id },
+      select: { commissionPercentOverride: true },
+    });
+
     return NextResponse.json({
       items,
+      commissionPercentOverride:
+        supplierSettings?.commissionPercentOverride ?? null,
       pagination: {
         page: currentPage,
         limit,
@@ -224,12 +231,20 @@ export async function POST(req) {
     }
 
     // محاسبه قیمت نهایی فقط در سمت سرور انجام می‌شود.
+    const supplierPricingSettings = await prisma.user.findUnique({
+      where: { id: auth.user.id },
+      select: { commissionPercentOverride: true },
+    });
+    const commissionPercentOverride =
+      supplierPricingSettings?.commissionPercentOverride ?? null;
+
     let pricing;
 
     try {
       pricing = calculateProductPricing({
         basePrice: finalBasePrice,
         discount: finalDiscount,
+        commissionPercentOverride,
       });
     } catch (error) {
       if (error instanceof PricingError) {
@@ -358,7 +373,8 @@ export async function POST(req) {
         const normalizedVariants = normalizeVariantPayload(
           body.variants,
           product,
-          allowedAttributes
+          allowedAttributes,
+          commissionPercentOverride
         );
         await syncProductVariants(tx, product.id, normalizedVariants);
 
