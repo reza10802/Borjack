@@ -68,6 +68,7 @@ COPY --from=builder --chown=node:node /app/src/generated/prisma ./src/generated/
 # Dynamic require paths are not always included by Next.js output tracing.
 COPY --from=builder --chown=node:node /app/node_modules/@img/sharp-wasm32 ./node_modules/@img/sharp-wasm32
 COPY --from=builder --chown=node:node /app/node_modules/@emnapi/runtime ./node_modules/@emnapi/runtime
+COPY --from=builder --chown=node:node /app/node_modules/tslib ./node_modules/tslib
 
 USER node
 
