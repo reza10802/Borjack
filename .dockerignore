@@ -13,6 +13,7 @@ coverage
 # Environment files and secrets
 .env*
 !.env.example
+!.env.docker.production.example
 
 # Locally generated Prisma Client
 src/generated/prisma
@@ -29,3 +30,7 @@ prisma/seed/
 
 /Scripts/
 /storage/
+# Local CPU-compatibility experiments and exported release images
+/.sharp-cpu-test/
+/release/
+*.tar.gz
