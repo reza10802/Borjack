@@ -6,7 +6,6 @@ FROM rockylinux/rockylinux:9-ubi-init AS sharp-libvips-builder
 ENV \
   RUSTUP_HOME="/usr/local/rustup" \
   CARGO_HOME="/usr/local/cargo" \
-  RUSTUP_DIST_SERVER="https://mirror.novin.cloud/rustup" \
   PATH="/usr/local/cargo/bin:/opt/rh/gcc-toolset-15/root/usr/bin:$PATH"
 
 # Use Rocky Linux 9: its supported Expat runtime matches the Python 3.12 build.
@@ -21,7 +20,7 @@ RUN \
     openssl-devel patch pkgconf python3.12-pip tar xz \
     && \
   curl https://sh.rustup.rs -sSf | sh -s -- -y \
-    --no-modify-path --profile minimal --default-toolchain nightly && \
+    --no-modify-path --profile minimal --default-toolchain nightly-2026-12-29 && \
   cargo install cargo-c --locked && \
   pip3.12 install --disable-pip-version-check --retries 3 --timeout 60 \
     --index-url https://mirror-pypi.runflare.com/simple meson ninja
