@@ -135,7 +135,7 @@ export default function ProductCard({
         className="block"
       >
         <div
-          className={`relative aspect-square w-full shrink-0 overflow-hidden sm:aspect-[4/3] ${
+          className={`relative aspect-square w-full shrink-0 overflow-hidden ${
             isSearchVariant
               ? "bg-[var(--color-surface-2)]"
               : "bg-zinc-100 dark:bg-zinc-800"
@@ -149,7 +149,7 @@ export default function ProductCard({
               sizes={imageSizes}
               loading={eager ? "eager" : "lazy"}
               fetchPriority={eager ? "high" : "auto"}
-              className="object-contain p-2 transition-transform duration-300 group-hover:scale-[1.03] sm:p-3"
+              className="scale-[1.08] object-contain p-0 transition-transform duration-300 group-hover:scale-[1.13]"
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-sm text-[var(--color-text-muted)]">
