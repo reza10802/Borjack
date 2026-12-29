@@ -71,6 +71,8 @@ function validateProduct(product) {
   const pricing = calculateProductPricing({
     basePrice,
     discount: Number(product.discount ?? 0),
+    commissionPercentOverride:
+      product.supplier?.commissionPercentOverride ?? null,
   });
 
   if (
@@ -347,6 +349,9 @@ export async function POST(req) {
             commissionPercent: true,
             discount: true,
             supplierId: true,
+            supplier: {
+              select: { commissionPercentOverride: true },
+            },
           },
         },
         variant: {
