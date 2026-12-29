@@ -38,7 +38,7 @@ cleanup = "rm -rf ${TARGET}/lib/{pkgconfig,.libs,*.la,cmake}"
 replacement = (
     "mkdir -p ${TARGET}/pkgconfig && "
     "cp -a ${TARGET}/lib/pkgconfig/. ${TARGET}/pkgconfig/ && "
-    cleanup
+    + cleanup
 )
 if content.count(cleanup) != 1:
     raise SystemExit("Expected libvips pkg-config cleanup command was not found exactly once.")
