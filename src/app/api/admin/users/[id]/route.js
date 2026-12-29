@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { repriceSupplierProducts } from "@/lib/supplier-commission";
 import {
   SUPPLIER_ROLE,
   countActiveSupplierProducts,
@@ -17,6 +18,7 @@ const userSelect = {
   phone: true,
   role: true,
   isActive: true,
+  commissionPercentOverride: true,
   _count: { select: { orders: true } },
 };
 
@@ -31,10 +33,10 @@ class Refusal extends Error {
 // One implementation for PATCH (role and/or isActive) and PUT (isActive): the whole change
 // (user update, product retirement, audit entry) runs in ONE transaction on a locked user row.
 // If any step fails nothing is applied.
-async function changeUser({ admin, id, role, isActive, confirm, blockOnly }) {
+async function changeUser({ admin, id, role, isActive, confirm, blockOnly, commissionPercentOverride }) {
   return prisma.$transaction(async (tx) => {
     const [row] = await tx.$queryRaw`
-      SELECT "id", "name", "role"::text AS role, "isActive", "isPhoneVerified"
+      SELECT "id", "name", "role"::text AS role, "isActive", "isPhoneVerified", "commissionPercentOverride"
       FROM "User" WHERE "id" = ${id} FOR UPDATE
     `;
 
@@ -49,6 +51,19 @@ async function changeUser({ admin, id, role, isActive, confirm, blockOnly }) {
     const nextRole = role ?? row.role;
     const nextActive = isActive ?? row.isActive;
     const roleChanged = nextRole !== row.role;
+    const commissionChanged =
+      commissionPercentOverride !== undefined &&
+      commissionPercentOverride !== row.commissionPercentOverride;
+    const nextCommissionPercentOverride =
+      commissionPercentOverride !== undefined
+        ? commissionPercentOverride
+        : row.commissionPercentOverride;
+
+    if (commissionChanged && nextRole !== SUPPLIER_ROLE) {
+      throw new Refusal(409, {
+        error: "تنظیم کمیسیون اختصاصی فقط برای حساب تأمین‌کننده مجاز است.",
+      });
+    }
 
     // CUSTOMER -> SUPPLIER only for an active account with a verified phone number.
     if (roleChanged && nextRole === SUPPLIER_ROLE) {
@@ -82,9 +97,20 @@ async function changeUser({ admin, id, role, isActive, confirm, blockOnly }) {
     const data = {};
     if (roleChanged) data.role = nextRole;
     if (nextActive !== row.isActive) data.isActive = nextActive;
+    if (commissionChanged) {
+      data.commissionPercentOverride = nextCommissionPercentOverride;
+    }
 
     // Security event: role change / block revokes the user's existing sessions.
     if (roleChanged || nextActive === false) data.tokenVersion = { increment: 1 };
+
+    const repriced = commissionChanged
+      ? await repriceSupplierProducts(
+          tx,
+          id,
+          nextCommissionPercentOverride
+        )
+      : { repricedProducts: 0, repricedVariants: 0 };
 
     const user = Object.keys(data).length
       ? await tx.user.update({ where: { id }, data, select: userSelect })
@@ -94,6 +120,14 @@ async function changeUser({ admin, id, role, isActive, confirm, blockOnly }) {
       const parts = [];
       if (roleChanged) parts.push(`تغییر نقش «${row.name}» از ${row.role} به ${nextRole}`);
       if (nextActive !== row.isActive) parts.push(nextActive ? `کاربر ${row.name} فعال شد` : `کاربر ${row.name} مسدود شد`);
+      if (commissionChanged) {
+        parts.push(
+          nextCommissionPercentOverride === null
+            ? "کمیسیون اختصاصی حذف شد و پلکان پیش‌فرض فعال شد"
+            : `کمیسیون اختصاصی به ${nextCommissionPercentOverride}٪ تغییر کرد`
+        );
+        parts.push(`${repriced.repricedProducts} محصول و ${repriced.repricedVariants} تنوع قیمت‌گذاری مجدد شد`);
+      }
       if (retired.archivedCount) parts.push(`${retired.archivedCount} محصول آرشیو و از فروش خارج شد`);
 
       await writeAuditInTx(tx, {
@@ -103,10 +137,16 @@ async function changeUser({ admin, id, role, isActive, confirm, blockOnly }) {
         entityType: "User",
         entityId: id,
         description: parts.join(" | "),
-        oldValue: { role: row.role, isActive: row.isActive },
+        oldValue: {
+          role: row.role,
+          isActive: row.isActive,
+          commissionPercentOverride: row.commissionPercentOverride,
+        },
         newValue: {
           role: nextRole,
           isActive: nextActive,
+          commissionPercentOverride: nextCommissionPercentOverride,
+          ...(commissionChanged ? repriced : {}),
           ...(retire
             ? {
                 archivedProductCount: retired.archivedCount,
@@ -136,7 +176,7 @@ export async function PATCH(req, { params }) {
   try {
     const { id } = await params;
     const body = await req.json().catch(() => ({}));
-    const { role, isActive, confirm } = body ?? {};
+    const { role, isActive, confirm, commissionPercentOverride } = body ?? {};
 
     if (role !== undefined && !ALLOWED_ROLES.includes(role)) {
       return NextResponse.json({ error: "نقش نامعتبر است" }, { status: 400 });
@@ -146,7 +186,35 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ error: "وضعیت نامعتبر است" }, { status: 400 });
     }
 
-    if (role === undefined && isActive === undefined) {
+    if (
+      commissionPercentOverride !== undefined &&
+      commissionPercentOverride !== null &&
+      (!Number.isSafeInteger(commissionPercentOverride) ||
+        commissionPercentOverride < 0 ||
+        commissionPercentOverride > 100)
+    ) {
+      return NextResponse.json(
+        { error: "درصد کمیسیون دستی باید عدد صحیحی بین صفر تا ۱۰۰ باشد." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      commissionPercentOverride !== undefined &&
+      role !== undefined &&
+      role !== SUPPLIER_ROLE
+    ) {
+      return NextResponse.json(
+        { error: "تنظیم کمیسیون اختصاصی فقط برای تأمین‌کننده مجاز است." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      role === undefined &&
+      isActive === undefined &&
+      commissionPercentOverride === undefined
+    ) {
       return NextResponse.json({ error: "نقش یا وضعیت الزامی است" }, { status: 400 });
     }
 
@@ -154,7 +222,7 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ error: "نمی‌توانید نقش خودتان را تغییر دهید" }, { status: 400 });
     }
 
-    return NextResponse.json(await changeUser({ admin: auth.user, id, role, isActive, confirm }));
+    return NextResponse.json(await changeUser({ admin: auth.user, id, role, isActive, confirm, commissionPercentOverride }));
   } catch (error) {
     return respond(error, "خطا در تغییر نقش کاربر");
   }
