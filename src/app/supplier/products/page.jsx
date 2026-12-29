@@ -227,6 +227,7 @@ function ImageGuide() {
 
 export default function SupplierProductsPage() {
   const [items, setItems] = useState([]);
+  const [commissionPercentOverride, setCommissionPercentOverride] = useState(null);
 
   const [pagination, setPagination] = useState({
     page: 1,
@@ -330,6 +331,7 @@ export default function SupplierProductsPage() {
         }
 
         setItems(data.items || []);
+        setCommissionPercentOverride(data.commissionPercentOverride ?? null);
 
         setPagination(
           data.pagination || {
@@ -1606,6 +1608,22 @@ export default function SupplierProductsPage() {
       </div>
 
       <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+        <p className="text-sm font-bold">
+          کمیسیون فعلی برجک
+        </p>
+        {commissionPercentOverride === null ? (
+          <p className="mt-1 text-xs leading-6 text-[var(--color-text-muted)]">
+            برای حساب شما کمیسیون دستی تعیین نشده است؛ درصد کمیسیون هر کالا طبق پلکان پیش‌فرض و قیمت پایه آن محاسبه می‌شود.
+          </p>
+        ) : (
+          <p className="mt-1 text-sm leading-6 text-[var(--color-accent)]">
+            کمیسیون اختصاصی شما: <strong>{Number(commissionPercentOverride).toLocaleString("fa-IR")}٪</strong>
+            {" "}؛ این درصد برای محصولات شما اعمال می‌شود.
+          </p>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
         <p className="mb-2 text-sm font-medium">
           راهنمای وضعیت محصول
         </p>
@@ -1640,7 +1658,7 @@ export default function SupplierProductsPage() {
       )}
 
       <div className="overflow-x-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]">
-        <table className="w-full min-w-[1100px] text-sm">
+        <table className="w-full min-w-[1180px] text-sm">
           <thead className="border-b border-[var(--color-border)] text-[var(--color-text-muted)]">
             <tr>
               <th className="p-3 text-right font-medium">
@@ -1657,6 +1675,10 @@ export default function SupplierProductsPage() {
 
               <th className="p-3 text-right font-medium">
                 قیمت فروش مشتری (تومان)
+              </th>
+
+              <th className="p-3 text-right font-medium">
+                کمیسیون برجک
               </th>
 
               <th className="p-3 text-right font-medium">
@@ -1685,7 +1707,7 @@ export default function SupplierProductsPage() {
             {loading ? (
               <tr>
                 <td
-                  colSpan={9}
+                  colSpan={10}
                   className="p-6 text-center text-[var(--color-text-muted)]"
                 >
                   در حال بارگذاری...
@@ -1750,6 +1772,12 @@ export default function SupplierProductsPage() {
                       {Number(product.price).toLocaleString(
                         "fa-IR"
                       )}
+                    </td>
+
+                    <td className="whitespace-nowrap p-3">
+                      {Number.isSafeInteger(product.commissionPercent)
+                        ? `${Number(product.commissionPercent).toLocaleString("fa-IR")}٪`
+                        : "—"}
                     </td>
 
                     <td className="whitespace-nowrap p-3">
