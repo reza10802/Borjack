@@ -242,16 +242,16 @@ export async function POST(req) {
       throw error;
     }
 
-    // تصویر اصلی جدا از حداکثر ۴ تصویر گالری است.
+    // تصویر اصلی جدا از حداکثر ۷ تصویر گالری است.
     if (
       !Array.isArray(gallery) ||
-      gallery.length > 4 ||
+      gallery.length > 7 ||
       gallery.some(
         (url) => typeof url !== "string" || !url.trim(),
       )
     ) {
       return NextResponse.json(
-        { error: "حداکثر ۴ تصویر گالری مجاز است" },
+        { error: "حداکثر ۷ تصویر گالری مجاز است" },
         { status: 400 },
       );
     }
