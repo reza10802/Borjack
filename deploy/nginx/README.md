@@ -25,6 +25,10 @@ rate-limiting configuration.
 6. Reload Nginx only if the configuration test succeeds.
 7. Verify the homepage and API endpoints after reload.
 
+## Image uploads
+
+Set `client_max_body_size 30m` in the Borjak HTTPS server block. The upload API accepts standard images up to 15 MiB and HEIC/HEIF images up to 25 MiB; 30 MiB leaves room for multipart request overhead.
+
 ## Rollback
 
 Restore the backed-up site configuration, remove the two installed
