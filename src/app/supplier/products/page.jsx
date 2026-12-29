@@ -1716,7 +1716,7 @@ export default function SupplierProductsPage() {
             ) : items.length === 0 ? (
               <tr>
                 <td
-                  colSpan={9}
+                  colSpan={10}
                   className="p-6 text-center text-[var(--color-text-muted)]"
                 >
                   کالایی پیدا نشد.
