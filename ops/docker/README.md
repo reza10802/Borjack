@@ -29,9 +29,18 @@ This directory contains the production image build and migration helpers. The ro
 .\ops\docker\build-release.ps1
 ```
 
-The script builds linux/amd64, runs the Sharp WASM fallback smoke test during the Docker build, exports an image archive under release/, and writes a SHA256 manifest. It does not upload or deploy anything.
+The script builds linux/amd64, exports an image archive under release/, and writes a SHA256 manifest. It does not upload or deploy anything. It currently blocks release builds unless BORJAK_SHARP_CPU_COMPAT_CONFIRMED=1 is explicitly set.
 
-The Sharp smoke test deliberately blocks the native linux-x64 addon lookup and confirms PNG metadata, resize and WebP output through @img/sharp-wasm32. This checks the fallback package and conversion path on the local Docker builder. The loaded image must still be tested on the actual VPS CPU before cutover.
+### Critical blocker: VPS CPU and Sharp
+
+The production VPS exposes an x86-64-v1 CPU without SSE4.1 or SSE4.2. Current Sharp 0.35.x prebuilt Linux x64 binaries require SSE4.2. The optional @img/sharp-wasm32 fallback is not compatible either: WebAssembly SIMD in Node on x64 requires SSE4.1. A successful smoke test on Docker Desktop is not proof of compatibility with the VPS CPU.
+
+Do not set BORJAK_SHARP_CPU_COMPAT_CONFIRMED=1 and do not deploy an image until one of these has happened:
+
+1. The VPS provider exposes SSE4.2 (for example by changing the VM CPU model to a suitable x86-64-v2/Haswell-or-newer model), followed by an actual Sharp conversion test on that VPS; or
+2. Sharp and its libvips dependencies are rebuilt for the x86-64 baseline, then verified with a real image conversion on that VPS.
+
+The existing 0.33.5 binary was previously shown to run on this CPU, but do not use that old binary as the production fix without a separate security review.
 
 ## VPS preparation: read-only checks
 
