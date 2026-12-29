@@ -53,6 +53,10 @@ try {
         throw "NEXT_PUBLIC_TURNSTILE_SITE_KEY was not found. Set it in .env or in the PowerShell environment before building."
     }
 
+    if ($env:BORJAK_SHARP_CPU_COMPAT_CONFIRMED -ne "1") {
+        throw "Release build blocked: the production VPS lacks SSE4.1/SSE4.2. Sharp's native x64 binary needs SSE4.2 and its WASM SIMD fallback needs SSE4.1 in Node. Do not set BORJAK_SHARP_CPU_COMPAT_CONFIRMED=1 until a baseline-compatible native Sharp build or a VPS CPU feature upgrade has been tested on the actual server."
+    }
+
     $image = "borjak:$Tag"
 
     Write-Host "Building $image for linux/amd64 ..."
