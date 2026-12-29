@@ -217,6 +217,7 @@ export async function POST(req) {
           id: true,
           name: true,
           isActive: true,
+          commissionPercentOverride: true,
         },
       });
 
@@ -267,6 +268,7 @@ export async function POST(req) {
       pricing = calculateProductPricing({
         basePrice: finalBasePrice,
         discount: finalDiscount,
+        commissionPercentOverride: supplier?.commissionPercentOverride ?? null,
       });
     } catch (error) {
       if (error instanceof PricingError) {
@@ -367,7 +369,8 @@ export async function POST(req) {
         const normalizedVariants = normalizeVariantPayload(
           body.variants,
           createdProduct,
-          allowedAttributes
+          allowedAttributes,
+          supplier?.commissionPercentOverride ?? null
         );
         await syncProductVariants(tx, createdProduct.id, normalizedVariants);
       }
