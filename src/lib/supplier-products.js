@@ -8,6 +8,7 @@ export const PRODUCT_LIST_SELECT = {
 
   // Supplier's own base price and customer-facing prices
   basePrice: true,
+  commissionPercent: true,
   price: true,
   originalPrice: true,
   discount: true,
