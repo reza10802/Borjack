@@ -35,6 +35,10 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [selectedUser, setSelectedUser] = useState(null);
   const [showModal, setShowModal] = useState(false);
+  const [commissionOverrideEnabled, setCommissionOverrideEnabled] = useState(false);
+  const [commissionOverrideInput, setCommissionOverrideInput] = useState("");
+  const [commissionSaving, setCommissionSaving] = useState(false);
+  const [commissionError, setCommissionError] = useState("");
 
   const filteredUsers = users.filter((u) => {
     const q = search.trim().toLowerCase();
@@ -269,9 +273,100 @@ export default function AdminUsersPage() {
     }
   };
 
+  const saveSupplierCommission = async () => {
+    if (
+      !selectedUser ||
+      selectedUser.role !== "SUPPLIER" ||
+      commissionSaving
+    ) {
+      return;
+    }
+
+    let commissionPercentOverride = null;
+
+    if (commissionOverrideEnabled) {
+      const percent = Number(commissionOverrideInput);
+      if (
+        !Number.isSafeInteger(percent) ||
+        percent < 0 ||
+        percent > 100
+      ) {
+        setCommissionError("درصد کمیسیون باید عدد صحیحی بین صفر تا ۱۰۰ باشد.");
+        return;
+      }
+      commissionPercentOverride = percent;
+    }
+
+    const currentOverride = selectedUser.commissionPercentOverride ?? null;
+    if (currentOverride === commissionPercentOverride) {
+      setCommissionError("");
+      showToast("تنظیمات کمیسیون تغییری نکرده است.", { type: "info" });
+      return;
+    }
+
+    const confirmed = await showConfirm({
+      title: "ذخیره کمیسیون تأمین‌کننده",
+      description:
+        "این تغییر روی محصولات فعال این تأمین‌کننده اعمال می‌شود و قیمت‌های مشتری مجدداً محاسبه خواهند شد. سفارش‌های ثبت‌شده قبلی بدون تغییر می‌مانند. ادامه می‌دهید؟",
+      confirmText: "ذخیره و محاسبه مجدد",
+      cancelText: "انصراف",
+    });
+
+    if (!confirmed) return;
+
+    setCommissionSaving(true);
+    setCommissionError("");
+
+    try {
+      const res = await fetch(`/api/admin/users/${selectedUser.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ commissionPercentOverride }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        throw new Error(data.error || "ذخیره کمیسیون انجام نشد.");
+      }
+
+      setUsers((prev) =>
+        prev.map((item) =>
+          item.id === selectedUser.id ? data.user : item
+        )
+      );
+      setSelectedUser(data.user);
+      setCommissionOverrideEnabled(data.user.commissionPercentOverride !== null);
+      setCommissionOverrideInput(
+        data.user.commissionPercentOverride == null
+          ? ""
+          : String(data.user.commissionPercentOverride)
+      );
+
+      showToast(
+        data.repricedProducts > 0
+          ? `کمیسیون ذخیره شد؛ ${Number(data.repricedProducts).toLocaleString("fa-IR")} محصول مجدداً قیمت‌گذاری شد.`
+          : "تنظیم کمیسیون با موفقیت ذخیره شد.",
+        { type: "success" }
+      );
+    } catch (error) {
+      console.error("SAVE SUPPLIER COMMISSION ERROR:", error);
+      setCommissionError(error.message || "خطا در ارتباط با سرور");
+    } finally {
+      setCommissionSaving(false);
+    }
+  };
+
   // نمایش اطلاعات کاربر
   const openUserModal = (user) => {
     setSelectedUser(user);
+    setCommissionOverrideEnabled(user.commissionPercentOverride != null);
+    setCommissionOverrideInput(
+      user.commissionPercentOverride == null
+        ? ""
+        : String(user.commissionPercentOverride)
+    );
+    setCommissionError("");
     setShowModal(true);
   };
 
@@ -279,6 +374,7 @@ export default function AdminUsersPage() {
   const closeUserModal = () => {
     setShowModal(false);
     setSelectedUser(null);
+    setCommissionError("");
   };
 
   return (
@@ -572,6 +668,73 @@ export default function AdminUsersPage() {
                   : "—"}
               </span>
             </div>
+
+            {selectedUser.role === "SUPPLIER" && (
+              <section className="mt-4 space-y-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-2)] p-4">
+                <div>
+                  <h3 className="font-bold">کمیسیون برجک برای این تأمین‌کننده</h3>
+                  <p className="mt-1 text-xs leading-6 text-[var(--color-text-muted)]">
+                    به‌صورت پیش‌فرض، کمیسیون طبق پلکان قیمت‌گذاری محاسبه می‌شود.
+                    با فعال‌کردن تنظیم دستی، درصد زیر جایگزین پلکان پیش‌فرض خواهد شد.
+                  </p>
+                </div>
+
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={commissionOverrideEnabled}
+                    onChange={(event) => {
+                      setCommissionOverrideEnabled(event.target.checked);
+                      setCommissionError("");
+                    }}
+                    disabled={commissionSaving}
+                    className="h-4 w-4 accent-[var(--color-accent)]"
+                  />
+                  اعمال کمیسیون دستی برای این تأمین‌کننده
+                </label>
+
+                {commissionOverrideEnabled && (
+                  <div className="space-y-1">
+                    <label className="block text-xs text-[var(--color-text-muted)]">
+                      درصد کمیسیون (۰ تا ۱۰۰)
+                    </label>
+                    <div className="relative max-w-48">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="1"
+                        value={commissionOverrideInput}
+                        onChange={(event) => {
+                          setCommissionOverrideInput(event.target.value);
+                          setCommissionError("");
+                        }}
+                        disabled={commissionSaving}
+                        className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 pl-8 text-sm outline-none focus:border-[var(--color-accent)]"
+                      />
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]">
+                        ٪
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {commissionError && (
+                  <p role="alert" className="text-xs text-red-500">
+                    {commissionError}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={saveSupplierCommission}
+                  disabled={commissionSaving}
+                  className="rounded-lg bg-[var(--color-accent)] px-4 py-2 text-xs font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {commissionSaving ? "در حال ذخیره..." : "ذخیره کمیسیون"}
+                </button>
+              </section>
+            )}
           </div>
         )}
       </Modal>
