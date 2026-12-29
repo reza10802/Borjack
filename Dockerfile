@@ -42,10 +42,6 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN npx prisma generate
 
-# Force the fallback path in a controlled test. The VPS CPU does not support
-# SSE4.2, while Docker Desktop build machines commonly do.
-RUN node ops/docker/smoke-sharp-wasm.mjs
-
 RUN JWT_SECRET="docker-build-only-not-a-real-secret-change-at-runtime" npm run build
 
 FROM base AS runner
@@ -64,11 +60,6 @@ COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/src/generated/prisma ./src/generated/prisma
 
-# Sharp 0.35.x falls back to this WASM addon on the VPS x86-64-v1 CPU.
-# Dynamic require paths are not always included by Next.js output tracing.
-COPY --from=builder --chown=node:node /app/node_modules/@img/sharp-wasm32 ./node_modules/@img/sharp-wasm32
-COPY --from=builder --chown=node:node /app/node_modules/@emnapi/runtime ./node_modules/@emnapi/runtime
-COPY --from=builder --chown=node:node /app/node_modules/tslib ./node_modules/tslib
 
 USER node
 
