@@ -26,13 +26,13 @@ export default function RelatedProducts({ products }) {
 
             <div className="relative aspect-square shrink-0 overflow-hidden bg-[var(--color-surface-2)]">
               {product.image ? (
-                <div className="absolute inset-0 flex items-center justify-center p-4 sm:p-5">
+                <div className="absolute inset-0 flex items-center justify-center">
                   <SafeImage
                     src={product.image}
                     alt={product.title}
                     fill
                     sizes="(max-width: 639px) 50vw, (max-width: 767px) 50vw, (max-width: 1023px) 33vw, 25vw"
-                    className="object-cover object-center transition-transform duration-300 group-hover:scale-105"
+                    className="scale-[1.06] object-cover object-center transition-transform duration-300 group-hover:scale-[1.11]"
                   />
                 </div>
               ) : (
