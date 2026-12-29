@@ -31,17 +31,21 @@ This directory contains the production image build and migration helpers. The ro
 
 The script builds linux/amd64, exports an image archive under release/, and writes a SHA256 manifest. It does not upload or deploy anything. It currently blocks release builds unless BORJAK_SHARP_CPU_COMPAT_CONFIRMED=1 is explicitly set.
 
-### Critical blocker: VPS CPU and Sharp
+### Native Sharp build for the production VPS CPU
 
-The production VPS exposes an x86-64-v1 CPU without SSE4.1 or SSE4.2. Current Sharp 0.35.x prebuilt Linux x64 binaries require SSE4.2. The optional @img/sharp-wasm32 fallback is not compatible either: WebAssembly SIMD in Node on x64 requires SSE4.1. A successful smoke test on Docker Desktop is not proof of compatibility with the VPS CPU.
+The production VPS exposes an x86-64-v1 CPU without SSE4.2. Sharp's normal Linux x64 package targets SSE4.2, and the WebAssembly SIMD fallback is also unsuitable for this CPU.
 
-Do not set BORJAK_SHARP_CPU_COMPAT_CONFIRMED=1 and do not deploy an image yet.
+The production Dockerfile now builds the official sharp-libvips v1.3.5 source package (libvips 8.18.8) with `-march=x86-64 -mtune=generic`, rather than the upstream `-march=nehalem` flag. It preserves pkg-config metadata, then compiles Sharp 0.35.5 from source against that custom libvips. The image includes the matching libstdc++ runtime and copies the source-built Sharp addon into the final standalone runtime.
 
-The selected solution is to keep Sharp 0.35.5 and build it against a custom libvips version that meets Sharp's minimum libvips version, using x86-64 baseline compiler flags (not the upstream Nehalem/SSE4.2 flags). Sharp's documentation supports using a custom globally installed libvips when it meets the version in sharp/package.json and is discoverable via pkg-config.
+The Docker build runs a PNG-to-WebP smoke test in both the build stage and the final runtime stage. These local checks catch build/linker problems but do not replace testing on the actual VPS CPU.
 
-The native Sharp addon must also be compiled from source in that same Linux builder against that custom libvips. The final image must pass an actual PNG-to-WebP conversion test on the production VPS CPU before the release gate is removed.
+After loading the image on the VPS, run the exact same conversion in an isolated container before starting the application:
 
-The existing 0.33.5 binary was previously shown to run on this CPU, but we are not selecting that old binary as the production fix without a separate security review.
+```bash
+docker run --rm --network none --entrypoint node borjak:<release-tag> --input-type=module -e "import sharp from 'sharp'; const input = await sharp({create:{width:64,height:64,channels:3,background:{r:220,g:120,b:40}}}).png().toBuffer(); const out = await sharp(input).resize(32,32).webp().toBuffer(); const meta = await sharp(out).metadata(); console.log({sharp:sharp.versions.sharp,vips:sharp.versions.vips,format:meta.format,width:meta.width,height:meta.height});"
+```
+
+Only proceed to staging if this command successfully reports Sharp 0.35.5, libvips 8.18.8, WebP output and 32×32 dimensions on the actual VPS CPU. If the custom native build or VPS test fails, stop and use the explicitly documented fallback assessment before choosing an older Sharp version; do not silently deploy the previous image.
 
 ## VPS preparation: read-only checks
 
