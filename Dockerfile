@@ -85,7 +85,7 @@ ENV \
   MESON="--cross-file=/root/meson.ini"
 
 # Fail early if the selected GCC/libstdc++ toolchain cannot emit the C++11 ABI.
-RUN printf '%s\\n' '#include <string>' 'std::string borjak_abi_probe(std::string value) { return value; }' > /tmp/borjak-abi.cc && \
+RUN printf '%s\n' '#include <string>' 'std::string borjak_abi_probe(std::string value) { return value; }' > /tmp/borjak-abi.cc && \
     c++ -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=1 -fPIC -shared /tmp/borjak-abi.cc -o /tmp/borjak-abi.so && \
     readelf -Ws /tmp/borjak-abi.so | c++filt | grep -qF 'std::__cxx11::basic_string' && \
     rm -f /tmp/borjak-abi.cc /tmp/borjak-abi.so
