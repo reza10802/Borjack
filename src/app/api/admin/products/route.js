@@ -279,10 +279,10 @@ export async function POST(req) {
       throw error;
     }
 
-    // تصویر اصلی جداست؛ حداکثر ۷ تصویر اضافی در گالری
+    // تصویر اصلی جداست؛ حداکثر ۸ تصویر اضافی در گالری
     if (
       !Array.isArray(gallery) ||
-      gallery.length > 7 ||
+      gallery.length > 8 ||
       gallery.some(
         (url) =>
           typeof url !== "string" || !url.trim(),
@@ -291,7 +291,7 @@ export async function POST(req) {
       return NextResponse.json(
         {
           error:
-            "حداکثر ۷ عکس گالری مجاز است؛ عکس اصلی جداگانه انتخاب می‌شود.",
+            "حداکثر ۸ عکس گالری مجاز است؛ عکس اصلی جداگانه انتخاب می‌شود.",
         },
         { status: 400 },
       );
