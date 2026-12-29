@@ -53,10 +53,10 @@ if content.count(webp_url) != 1:
 content = content.replace(webp_url, webp_url_github, 1)
 
 # Make failed HTTP downloads and failed archive pipelines stop with a useful error.
-pipefail_line = "set -e\\n"
+pipefail_line = "set -e\n"
 if content.count(pipefail_line) != 1:
     raise SystemExit("Expected sharp-libvips set -e line was not found exactly once.")
-content = content.replace(pipefail_line, "set -e\\nset -o pipefail\\n", 1)
+content = content.replace(pipefail_line, "set -e\nset -o pipefail\n", 1)
 curl_line = 'CURL="curl --silent --location --retry 3 --retry-max-time 30"'
 if content.count(curl_line) != 1:
     raise SystemExit("Expected sharp-libvips curl options were not found exactly once.")
