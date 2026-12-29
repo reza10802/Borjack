@@ -1,5 +1,5 @@
 // Explicit allowlist for supplier product views.
-// Internal ownership and commission fields are never exposed.
+// Ownership and supplier-only settings are hidden; the effective product commission is visible.
 export const PRODUCT_LIST_SELECT = {
   id: true,
   title: true,
