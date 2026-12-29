@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 
 # Build libvips for the VPS x86-64-v1 CPU. The upstream sharp-libvips
 # Dockerfile uses -march=nehalem (SSE4.2); this build uses the x86-64 baseline.
