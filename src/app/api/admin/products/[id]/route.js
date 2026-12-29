@@ -16,6 +16,7 @@ import {
   PricingError,
 } from "@/lib/pricing";
 import { getCategoryVariantAttributes } from "@/lib/category-variant-attributes";
+import { repriceProductWithCommission } from "@/lib/supplier-commission";
 import {
   normalizeVariantPayload,
   syncProductVariants,
@@ -112,6 +113,7 @@ export async function PATCH(req, { params }) {
               id: true,
               name: true,
               isActive: true,
+              commissionPercentOverride: true,
             },
           });
 
@@ -149,7 +151,7 @@ export async function PATCH(req, { params }) {
         const shouldUnpublish =
           targetSupplier !== null && !targetSupplier.isActive;
 
-        const product = await tx.product.update({
+        await tx.product.update({
           where: { id: productId },
           data: {
             supplierId: nextSupplierId,
@@ -157,12 +159,26 @@ export async function PATCH(req, { params }) {
               ? { isPublished: false }
               : {}),
           },
+        });
+
+        const commissionOverride =
+          targetSupplier?.commissionPercentOverride ?? null;
+        const repriced = await repriceProductWithCommission(
+          tx,
+          productId,
+          commissionOverride
+        );
+
+        const product = await tx.product.findUnique({
+          where: { id: productId },
           select: {
             id: true,
             title: true,
             supplierId: true,
             isPublished: true,
             deletedAt: true,
+            commissionPercent: true,
+            price: true,
           },
         });
 
@@ -171,6 +187,7 @@ export async function PATCH(req, { params }) {
           current,
           product,
           targetSupplier,
+          repriced,
         };
       });
 
@@ -205,13 +222,18 @@ export async function PATCH(req, { params }) {
           supplierId: transfer.product.supplierId,
           supplierName: transfer.targetSupplier?.name ?? null,
           isPublished: transfer.product.isPublished,
+          commissionPercent: transfer.product.commissionPercent,
+          price: transfer.product.price,
+          repricedVariants: transfer.repriced.repricedVariants,
         },
       });
 
       return NextResponse.json({
         success: true,
         product: transfer.product,
-        message: "مالکیت محصول با موفقیت تغییر کرد",
+        message: transfer.repriced.repriced
+          ? "مالکیت محصول تغییر کرد و قیمت آن با کمیسیون مالک جدید مجدداً محاسبه شد."
+          : "مالکیت محصول با موفقیت تغییر کرد",
       });
     }
 
