@@ -47,6 +47,7 @@ const INTERNAL_PRODUCT_FIELDS = [
   "basePrice",
   "commissionPercent",
   "supplierId",
+  "supplier",
   "reservedStock",
   "republishAfterReview",
   "reviewNote",
