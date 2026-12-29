@@ -86,7 +86,7 @@ ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 
 # Bootstrap the CA bundle from an official Iranian Debian mirror over HTTP.
 # APT still verifies the signed Debian InRelease metadata and package hashes.
-RUN printf '%s\\n' \
+RUN printf '%s\n' \
       'Types: deb' \
       'URIs: http://mirror.famaserver.com/debian/' \
       'Suites: bookworm bookworm-updates' \
@@ -95,7 +95,7 @@ RUN printf '%s\\n' \
       > /etc/apt/sources.list.d/debian.sources \
     && apt-get update -y \
     && apt-get install -y --no-install-recommends ca-certificates \
-    && printf '%s\\n' \
+    && printf '%s\n' \
       'Types: deb' \
       'URIs: https://mirror.novin.cloud/debian/' \
       'Suites: bookworm bookworm-updates' \
