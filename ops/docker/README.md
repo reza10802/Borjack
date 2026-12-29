@@ -35,12 +35,13 @@ The script builds linux/amd64, exports an image archive under release/, and writ
 
 The production VPS exposes an x86-64-v1 CPU without SSE4.1 or SSE4.2. Current Sharp 0.35.x prebuilt Linux x64 binaries require SSE4.2. The optional @img/sharp-wasm32 fallback is not compatible either: WebAssembly SIMD in Node on x64 requires SSE4.1. A successful smoke test on Docker Desktop is not proof of compatibility with the VPS CPU.
 
-Do not set BORJAK_SHARP_CPU_COMPAT_CONFIRMED=1 and do not deploy an image until one of these has happened:
+Do not set BORJAK_SHARP_CPU_COMPAT_CONFIRMED=1 and do not deploy an image yet.
 
-1. The VPS provider exposes SSE4.2 (for example by changing the VM CPU model to a suitable x86-64-v2/Haswell-or-newer model), followed by an actual Sharp conversion test on that VPS; or
-2. Sharp and its libvips dependencies are rebuilt for the x86-64 baseline, then verified with a real image conversion on that VPS.
+The selected solution is to keep Sharp 0.35.5 and build it against a custom libvips version that meets Sharp's minimum libvips version, using x86-64 baseline compiler flags (not the upstream Nehalem/SSE4.2 flags). Sharp's documentation supports using a custom globally installed libvips when it meets the version in sharp/package.json and is discoverable via pkg-config.
 
-The existing 0.33.5 binary was previously shown to run on this CPU, but do not use that old binary as the production fix without a separate security review.
+The native Sharp addon must also be compiled from source in that same Linux builder against that custom libvips. The final image must pass an actual PNG-to-WebP conversion test on the production VPS CPU before the release gate is removed.
+
+The existing 0.33.5 binary was previously shown to run on this CPU, but we are not selecting that old binary as the production fix without a separate security review.
 
 ## VPS preparation: read-only checks
 
