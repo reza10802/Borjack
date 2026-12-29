@@ -80,9 +80,15 @@ ENV \
   PKG_CONFIG="x86_64-linux-gnu-pkgconf --static" \
   PLATFORM="linux-x64" \
   CHOST="x86_64-redhat-linux" \
-  FLAGS="-march=x86-64 -mtune=generic" \
+  FLAGS="-D_GLIBCXX_USE_CXX11_ABI=1 -march=x86-64 -mtune=generic" \
   RUSTFLAGS="-Zlocation-detail=none -Zfmt-debug=none" \
   MESON="--cross-file=/root/meson.ini"
+
+# Fail early if the selected GCC/libstdc++ toolchain cannot emit the C++11 ABI.
+RUN printf '%s\\n' '#include <string>' 'std::string borjak_abi_probe(std::string value) { return value; }' > /tmp/borjak-abi.cc && \
+    c++ -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=1 -fPIC -shared /tmp/borjak-abi.cc -o /tmp/borjak-abi.so && \
+    readelf -Ws /tmp/borjak-abi.so | c++filt | grep -qF 'std::__cxx11::basic_string' && \
+    rm -f /tmp/borjak-abi.cc /tmp/borjak-abi.so
 
 RUN cp /packaging/platforms/linux-x64/Toolchain.cmake /root/Toolchain.cmake && \
     cp /packaging/platforms/linux-x64/meson.ini /root/meson.ini && \
