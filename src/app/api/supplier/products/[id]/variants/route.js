@@ -50,10 +50,17 @@ export async function POST(req, { params }) {
         tx,
         product.categoryId
       );
+      const supplierSettings = await tx.user.findUnique({
+        where: { id: auth.user.id },
+        select: { commissionPercentOverride: true },
+      });
+      const commissionPercentOverride =
+        supplierSettings?.commissionPercentOverride ?? null;
       const normalized = normalizeVariantPayload(
         body,
         product,
-        allowedAttributes
+        allowedAttributes,
+        commissionPercentOverride
       );
       const variants = await syncProductVariants(tx, productId, normalized);
       return { type: "UPDATED", product, variants };
