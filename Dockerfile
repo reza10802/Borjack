@@ -9,9 +9,10 @@ ENV \
   CARGO_HOME="/usr/local/cargo" \
   PATH="/usr/local/cargo/bin:/opt/rh/gcc-toolset-15/root/usr/bin:$PATH"
 
+# The required compiler and Python packages are provided by Rocky Linux 8
+# AppStream/PowerTools. Avoid EPEL's external metalink, which can stall builds.
 RUN \
-  dnf update -y && \
-  dnf install -y epel-release && \
+  dnf install -y --setopt=tsflags=nodocs dnf-plugins-core && \
   dnf config-manager --set-enabled powertools && \
   dnf install -y --setopt=tsflags=nodocs \
     autoconf automake bzip2 cmake curl-devel findutils \
