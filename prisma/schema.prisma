@@ -181,6 +181,8 @@ model User {
   phoneVerifiedAt   DateTime?
   isActive          Boolean   @default(true)
   tokenVersion      Int       @default(0)
+  // When null, use the standard price-tier commission. Otherwise apply this supplier-specific percentage.
+  commissionPercentOverride Int?
   passwordChangedAt DateTime?
   address           String?
   postalCode        String?
