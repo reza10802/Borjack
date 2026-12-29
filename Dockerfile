@@ -12,11 +12,9 @@ ENV \
   PATH="/usr/local/cargo/bin:/opt/rh/gcc-toolset-15/root/usr/bin:$PATH"
 
 # Use Rocky Linux 9: its supported Expat runtime matches the Python 3.12 build.
-# Compiler packages are supplied by AppStream/CRB; avoid EPEL metalinks.
+# No official Iranian Rocky mirror is currently listed; use Rocky MirrorManager
+# rather than hard-coding an incomplete regional mirror path.
 RUN \
-  sed -e 's|^mirrorlist=|#mirrorlist=|g' \
-      -e 's|^#baseurl=http://dl.rockylinux.org/$contentdir|baseurl=https://mirror.novin.cloud/rocky|g' \
-      -i /etc/yum.repos.d/rocky*.repo && \
   dnf install -y --setopt=tsflags=nodocs dnf-plugins-core && \
   dnf config-manager --set-enabled crb && \
   dnf install -y --setopt=tsflags=nodocs \
