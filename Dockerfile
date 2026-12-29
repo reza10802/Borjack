@@ -7,7 +7,6 @@ ENV \
   RUSTUP_HOME="/usr/local/rustup" \
   CARGO_HOME="/usr/local/cargo" \
   RUSTUP_DIST_SERVER="https://mirror.novin.cloud/rustup" \
-  RUSTUP_UPDATE_ROOT="https://mirror.novin.cloud/rustup/rustup" \
   PATH="/usr/local/cargo/bin:/opt/rh/gcc-toolset-15/root/usr/bin:$PATH"
 
 # Use Rocky Linux 9: its supported Expat runtime matches the Python 3.12 build.
