@@ -1392,7 +1392,7 @@ export default function AdminProductsPage() {
 
     const additionalGallery = galleryImages
       .filter((imageUrl) => imageUrl !== mainImage)
-      .slice(0, 7);
+      .slice(0, 8);
 
     const cleanSpecs = (form.specs || [])
       .map((spec) => ({
@@ -1433,7 +1433,7 @@ export default function AdminProductsPage() {
       !mainImage ||
       !galleryImages.includes(mainImage) ||
       galleryImages.length === 0 ||
-      galleryImages.length > 8
+      galleryImages.length > 9
     ) {
       setFormError(
         "عنوان، توضیحات، دسته‌بندی و تصاویر محصول را به‌درستی وارد کنید."
@@ -1594,11 +1594,11 @@ export default function AdminProductsPage() {
 
     if (!files.length) return;
 
-    const remaining = 8 - form.gallery.length;
+    const remaining = 9 - form.gallery.length;
 
     if (remaining <= 0) {
       setFormError(
-        "حداکثر ۸ عکس برای هر محصول مجاز است."
+        "حداکثر ۹ عکس برای هر محصول مجاز است."
       );
       input.value = "";
       return;
@@ -1653,7 +1653,7 @@ export default function AdminProductsPage() {
             ...prev.gallery,
             ...uploaded,
           ]),
-        ].slice(0, 8);
+        ].slice(0, 9);
 
         return {
           ...prev,
@@ -2393,7 +2393,7 @@ export default function AdminProductsPage() {
                       </div>
                     ))}
 
-                    {form.gallery.length < 8 && (
+                    {form.gallery.length < 9 && (
                       <label className="flex aspect-square w-full max-w-32 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-surface-2)] transition hover:border-[var(--color-accent)]">
                         <input
                           type="file"
