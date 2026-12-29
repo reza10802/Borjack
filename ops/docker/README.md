@@ -95,13 +95,15 @@ curl -fsS http://127.0.0.1:3010/api/categories
 
 Set BORJAK_IMAGE to the exact loaded image tag and APP_HOST_PORT=3010 until validation is complete. Confirm login, admin, supplier, product pages, static assets and test checkout flows. Test an image upload using a test account and verify the resulting file is written under /var/borjak-uploads.
 
-Also verify Sharp on the actual VPS CPU from inside the running app container:
+Before starting the app, verify Sharp inside the image on the actual VPS CPU (this is the decisive compatibility check):
 
 ```bash
-docker exec borjak-app node --input-type=module -e "import sharp from 'sharp'; const input = await sharp({create:{width:64,height:64,channels:3,background:{r:220,g:120,b:40}}}).png().toBuffer(); const out = await sharp(input).resize(32,32).webp().toBuffer(); const meta = await sharp(out).metadata(); console.log({format:meta.format,width:meta.width,height:meta.height,versions:sharp.versions});"
+docker run --rm --network none --entrypoint node borjak:<release-tag> --input-type=module -e "import sharp from 'sharp'; const input = await sharp({create:{width:64,height:64,channels:3,background:{r:220,g:120,b:40}}}).png().toBuffer(); const out = await sharp(input).resize(32,32).webp().toBuffer(); const meta = await sharp(out).metadata(); console.log({format:meta.format,width:meta.width,height:meta.height,versions:sharp.versions});"
 ```
 
-This must output format webp and 32 by 32 dimensions without an Unsupported CPU or Wasm SIMD error.
+Replace the tag with the exact loaded image tag. This must output format webp and 32 by 32 dimensions without an Unsupported CPU or Wasm SIMD error. If it fails, do not start the app or cut over traffic.
+
+After the app is running, verify the upload container can write to the mounted folder by testing an image upload with a test account, then check the uploaded file exists under /var/borjak-uploads.
 
 At cutover, take the final database backup, restore it, set APP_HOST_PORT=3000, stop PM2, and start the Docker app. Keep host Nginx running until the Docker app is healthy on port 3000. Rollback remains possible by stopping the Docker app and restarting the previous PM2 deployment.
 
