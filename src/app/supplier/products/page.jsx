@@ -520,7 +520,7 @@ export default function SupplierProductsPage() {
           product.image,
           ...imageUrls,
         ].filter(Boolean)),
-      ].slice(0, 5);
+      ].slice(0, 8);
 
       setForm({
         title: product.title || "",
@@ -645,11 +645,11 @@ export default function SupplierProductsPage() {
 
     if (!files.length) return;
 
-    const remaining = 5 - form.gallery.length;
+    const remaining = 8 - form.gallery.length;
 
     if (remaining <= 0) {
       setFormError(
-        "حداکثر ۵ تصویر برای هر محصول مجاز است."
+        "حداکثر ۸ تصویر برای هر محصول مجاز است."
       );
 
       input.value = "";
@@ -708,7 +708,7 @@ export default function SupplierProductsPage() {
               ...prev.gallery,
               ...uploaded,
             ]),
-          ].slice(0, 5);
+          ].slice(0, 8);
 
           return {
             ...prev,
@@ -868,9 +868,9 @@ export default function SupplierProductsPage() {
 
     if (
       form.gallery.length === 0 ||
-      form.gallery.length > 5
+      form.gallery.length > 8
     ) {
-      setFormError("محصول باید حداقل یک تصویر داشته باشد.");
+      setFormError("محصول باید حداقل یک تصویر داشته باشد و حداکثر ۸ تصویر می‌تواند داشته باشد.");
       return;
     }
 
@@ -883,7 +883,7 @@ export default function SupplierProductsPage() {
             url !== mainImage
         )
       ),
-    ].slice(0, 4);
+    ].slice(0, 7);
 
     const specs = form.specs
       .map((spec) => ({
@@ -1349,8 +1349,8 @@ export default function SupplierProductsPage() {
               </h3>
 
               <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                تصویر اصلی به‌علاوه حداکثر ۴ تصویر گالری؛
-                مجموعاً ۵ تصویر.
+                تصویر اصلی به‌علاوه حداکثر ۷ تصویر گالری؛
+                مجموعاً ۸ تصویر.
               </p>
             </div>
 
@@ -1391,7 +1391,7 @@ export default function SupplierProductsPage() {
                     </div>
                   ))}
 
-                  {form.gallery.length < 5 && (
+                  {form.gallery.length < 8 && (
                     <label className="flex h-28 w-28 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-text-muted)] transition hover:border-[var(--color-accent)]">
                       <input
                         type="file"
