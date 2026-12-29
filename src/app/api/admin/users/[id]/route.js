@@ -19,6 +19,7 @@ const userSelect = {
   role: true,
   isActive: true,
   commissionPercentOverride: true,
+  createdAt: true,
   _count: { select: { orders: true } },
 };
 
