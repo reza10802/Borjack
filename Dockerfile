@@ -44,6 +44,28 @@ if content.count(cleanup) != 1:
     raise SystemExit("Expected libvips pkg-config cleanup command was not found exactly once.")
 content = content.replace(cleanup, replacement, 1)
 
+# libwebp's Google Storage download was returning a non-gzip response in the
+# Docker build. Use the upstream project's GitHub mirror for the same tag.
+webp_url = "$CURL https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-${VERSION_WEBP}.tar.gz"
+webp_url_github = "$CURL https://github.com/webmproject/libwebp/archive/refs/tags/v${VERSION_WEBP}.tar.gz"
+if content.count(webp_url) != 1:
+    raise SystemExit("Expected libwebp download URL was not found exactly once.")
+content = content.replace(webp_url, webp_url_github, 1)
+
+# Make failed HTTP downloads and failed archive pipelines stop with a useful error.
+pipefail_line = "set -e\\n"
+if content.count(pipefail_line) != 1:
+    raise SystemExit("Expected sharp-libvips set -e line was not found exactly once.")
+content = content.replace(pipefail_line, "set -e\\nset -o pipefail\\n", 1)
+curl_line = 'CURL="curl --silent --location --retry 3 --retry-max-time 30"'
+if content.count(curl_line) != 1:
+    raise SystemExit("Expected sharp-libvips curl options were not found exactly once.")
+content = content.replace(
+    curl_line,
+    'CURL="curl --silent --show-error --fail --location --retry 3 --retry-max-time 30"',
+    1
+)
+
 lines = content.splitlines(keepends=True)
 tar_start = next(i for i, line in enumerate(lines) if line.startswith("tar chzf "))
 lib_line = next(
