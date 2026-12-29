@@ -593,6 +593,7 @@ export async function PATCH(req, { params }) {
         select: {
           id: true,
           title: true,
+          supplierId: true,
           basePrice: true,
           commissionPercent: true,
           price: true,
@@ -656,6 +657,16 @@ export async function PATCH(req, { params }) {
         };
       }
 
+      // کمیسیون اختصاصی مالک محصول؛ محصولات برجک از پلکان پیش‌فرض استفاده می‌کنند.
+      const supplierSettings = oldProduct.supplierId
+        ? await tx.user.findUnique({
+            where: { id: oldProduct.supplierId },
+            select: { commissionPercentOverride: true },
+          })
+        : null;
+      const commissionPercentOverride =
+        supplierSettings?.commissionPercentOverride ?? null;
+
       // -------------------------------------------------------
       // محاسبه قیمت
       // -------------------------------------------------------
@@ -677,6 +688,7 @@ export async function PATCH(req, { params }) {
         const pricing = calculateProductPricing({
           basePrice: Number(effectiveBasePrice),
           discount: Number(effectiveDiscount),
+          commissionPercentOverride,
         });
 
         Object.assign(updateData, {
@@ -715,7 +727,8 @@ export async function PATCH(req, { params }) {
         const normalizedVariants = normalizeVariantPayload(
           body.variants,
           product,
-          allowedAttributes
+          allowedAttributes,
+          commissionPercentOverride
         );
         await syncProductVariants(tx, productId, normalizedVariants);
         product = await tx.product.findUnique({
