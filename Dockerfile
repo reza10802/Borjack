@@ -84,10 +84,30 @@ FROM node:22-bookworm-slim AS base
 ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 
-RUN sed -i \
-      -e 's|http://deb.debian.org/debian|https://mirror.novin.cloud/debian|g' \
-      -e 's|https://deb.debian.org/debian|https://mirror.novin.cloud/debian|g' \
-      /etc/apt/sources.list.d/debian.sources \
+# Bootstrap the CA bundle from an official Iranian Debian mirror over HTTP.
+# APT still verifies the signed Debian InRelease metadata and package hashes.
+RUN printf '%s\\n' \
+      'Types: deb' \
+      'URIs: http://mirror.famaserver.com/debian/' \
+      'Suites: bookworm bookworm-updates' \
+      'Components: main' \
+      'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg' \
+      > /etc/apt/sources.list.d/debian.sources \
+    && apt-get update -y \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && printf '%s\\n' \
+      'Types: deb' \
+      'URIs: https://mirror.novin.cloud/debian/' \
+      'Suites: bookworm bookworm-updates' \
+      'Components: main' \
+      'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg' \
+      '' \
+      'Types: deb' \
+      'URIs: https://mirror.novin.cloud/debian-security/' \
+      'Suites: bookworm-security' \
+      'Components: main' \
+      'Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg' \
+      > /etc/apt/sources.list.d/debian.sources \
     && apt-get update -y \
     && apt-get install -y --no-install-recommends openssl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
