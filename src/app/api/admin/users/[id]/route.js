@@ -158,7 +158,15 @@ async function changeUser({ admin, id, role, isActive, confirm, blockOnly, commi
       });
     }
 
-    return { user, archivedProducts: retired.archivedCount, repricedProducts: repriced.repricedProducts, repricedVariants: repriced.repricedVariants };
+    return {
+      user,
+      archivedProducts: retired.archivedCount,
+      repricedProducts: repriced.repricedProducts,
+      repricedVariants: repriced.repricedVariants,
+    };
+  }, {
+    maxWait: 10_000,
+    timeout: 60_000,
   });
 }
 
