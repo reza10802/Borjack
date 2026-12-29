@@ -158,7 +158,7 @@ async function changeUser({ admin, id, role, isActive, confirm, blockOnly, commi
       });
     }
 
-    return { user, archivedProducts: retired.archivedCount };
+    return { user, archivedProducts: retired.archivedCount, repricedProducts: repriced.repricedProducts, repricedVariants: repriced.repricedVariants };
   });
 }
 
