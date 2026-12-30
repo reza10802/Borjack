@@ -15,9 +15,23 @@ const PRICE_CURRENCY = "IRR";
 // IRR باید با واحد واقعی قیمت ذخیره‌شده در دیتابیس مطابقت داشته باشد.
 // تا زمان بررسی toPersianPrice و API، این مقدار را تغییر نده.
 
+function decodeRouteParam(value) {
+  if (typeof value !== "string") {
+    return "";
+  }
+
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 const getProduct = cache(async (slug) => {
+  const normalizedSlug = decodeRouteParam(slug);
+
   const response = await fetch(
-    absoluteUrl(`/api/products/${encodeURIComponent(slug)}`),
+    absoluteUrl(`/api/products/${encodeURIComponent(normalizedSlug)}`),
     {
       cache: "no-store",
     }
