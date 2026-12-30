@@ -134,20 +134,15 @@ function SocialIcon({ type }) {
 
     case "bale":
       return (
-        <svg {...sharedProps}>
-          <path
-            d="M4.2 4.2h15.6v12.1h-8l-4.8 3.5v-3.5H4.2V4.2Z"
-            fill="currentColor"
-            opacity=".18"
-          />
-          <path
-            d="m7.4 11.8 2.8 2.8 6.5-6.5"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <img
+          src="https://bale.ai/logo/bale_logo.svg"
+          alt=""
+          width="18"
+          height="18"
+          loading="lazy"
+          decoding="async"
+          className="h-[18px] w-[18px] shrink-0 object-contain"
+        />
       );
 
     default:
