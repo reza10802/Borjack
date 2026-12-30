@@ -313,6 +313,13 @@ export async function POST(req) {
       );
     }
 
+    if (parentResult.value === null && !iconResult.value) {
+      return NextResponse.json(
+        { error: "برای دسته‌بندی‌های اصلی انتخاب آیکون الزامی است." },
+        { status: 400 }
+      );
+    }
+
     // جلوگیری از ثبت عنوان تکراری
     const existing = await prisma.category.findUnique({
       where: { title },
@@ -570,6 +577,20 @@ export async function PUT(req) {
       }
 
       data.isActive = body.isActive;
+    }
+
+    const resultingParentId = Object.hasOwn(data, "parentId")
+      ? data.parentId
+      : current.parentId;
+    const resultingIcon = Object.hasOwn(data, "icon")
+      ? data.icon
+      : current.icon;
+
+    if (resultingParentId === null && !resultingIcon) {
+      return NextResponse.json(
+        { error: "برای دسته‌بندی‌های اصلی انتخاب آیکون الزامی است." },
+        { status: 400 }
+      );
     }
 
     if (Object.keys(data).length === 0) {

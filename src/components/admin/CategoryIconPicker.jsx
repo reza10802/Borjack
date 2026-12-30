@@ -89,6 +89,10 @@ const PERSIAN_SEARCH_ALIASES = {
   "سفر": ["plane", "car", "train-front", "ship", "luggage"],
   "موسیقی": ["music", "headphones", "speaker", "piano"],
   "بازی": ["gamepad", "joystick", "puzzle"],
+  "جکت": ["jacket", "shirt", "coat"],
+  "ژاکت": ["jacket", "shirt", "coat"],
+  "کاپشن": ["jacket", "coat", "shirt"],
+  "کت": ["jacket", "coat", "shirt"],
 };
 
 function normalizeSearch(value) {
@@ -106,14 +110,22 @@ export default function CategoryIconPicker({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
 
   const searchInputRef = useRef(null);
-
   const totalIcons = iconNames.length;
+  const pageSize = 60;
 
-  // ساخت عبارت‌های جست‌وجو
-  const searchTerms = useMemo(() => {
-    const normalizedQuery = normalizeSearch(query);
+  const normalizedQuery = normalizeSearch(query);
+
+  // در حالت جست‌وجوی خالی، کل کاتالوگ به ترتیب الفبا نمایش داده می‌شود.
+  // با وارد کردن عبارت، جست‌وجو در نام تمام آیکون‌های نسخه نصب‌شده انجام می‌شود.
+  const matchingIcons = useMemo(() => {
+    const allIcons = [...iconNames].sort((a, b) => a.localeCompare(b));
+
+    if (!normalizedQuery) {
+      return allIcons;
+    }
 
     if (normalizedQuery.length < 2) {
       return [];
@@ -125,43 +137,27 @@ export default function CategoryIconPicker({
       )
       .flatMap(([, terms]) => terms);
 
-    return [...new Set([normalizedQuery, ...aliases])];
+    const searchTerms = [...new Set([normalizedQuery, ...aliases])]
+      .map(normalizeSearch)
+      .filter(Boolean);
+
+    return allIcons.filter((iconName) => {
+      const normalizedName = normalizeSearch(iconName);
+      return searchTerms.some((term) => normalizedName.includes(term));
+    });
+  }, [normalizedQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(matchingIcons.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+
+  const visibleIcons = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return matchingIcons.slice(start, start + pageSize);
+  }, [matchingIcons, currentPage]);
+
+  useEffect(() => {
+    setPage(1);
   }, [query]);
-
-  // جست‌وجو در کل کتابخانه Lucide
-  const filteredIcons = useMemo(() => {
-    if (searchTerms.length === 0) {
-      return [];
-    }
-
-    const results = iconNames.filter((iconName) => {
-      const normalizedName = normalizeSearch(iconName);
-
-      return searchTerms.some((term) =>
-        normalizedName.includes(normalizeSearch(term))
-      );
-    });
-
-    return results.slice(0, 72);
-  }, [searchTerms]);
-
-  const hasMoreResults = useMemo(() => {
-    if (filteredIcons.length < 72) {
-      return false;
-    }
-
-    return iconNames.some((iconName) => {
-      if (filteredIcons.includes(iconName)) {
-        return false;
-      }
-
-      const normalizedName = normalizeSearch(iconName);
-
-      return searchTerms.some((term) =>
-        normalizedName.includes(normalizeSearch(term))
-      );
-    });
-  }, [filteredIcons, searchTerms]);
 
   // تمرکز روی جست‌وجو هنگام باز شدن پنجره
   useEffect(() => {
@@ -292,9 +288,9 @@ export default function CategoryIconPicker({
         <div
           className="
             fixed inset-0 z-[100]
-            flex items-center justify-center
-            bg-black/60 p-3 backdrop-blur-sm
-            sm:p-6
+            flex items-center justify-center overflow-y-auto
+            bg-black/65 p-2 backdrop-blur-sm
+            sm:p-4
           "
           role="presentation"
           onMouseDown={(event) => {
@@ -310,18 +306,19 @@ export default function CategoryIconPicker({
             aria-labelledby="category-icon-dialog-title"
             dir="rtl"
             className="
-              flex max-h-[90vh] w-full max-w-3xl
-              flex-col overflow-hidden rounded-2xl
+              my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl
+              min-h-0 flex-col overflow-hidden rounded-2xl
               border border-[var(--color-border)]
               bg-[var(--color-surface)]
               shadow-2xl
+              sm:max-h-[min(88dvh,820px)] sm:rounded-3xl
             "
           >
             {/* سربرگ */}
             <div className="
-              flex items-center justify-between gap-3
+              flex shrink-0 items-center justify-between gap-3
               border-b border-[var(--color-border)]
-              p-4 sm:p-5
+              p-3 sm:p-5
             ">
               <div>
                 <h3
@@ -355,7 +352,7 @@ export default function CategoryIconPicker({
             </div>
 
             {/* جست‌وجو */}
-            <div className="border-b border-[var(--color-border)] p-4">
+            <div className="shrink-0 border-b border-[var(--color-border)] p-3 sm:p-4">
               <div className="relative">
                 <Search
                   size={19}
@@ -391,39 +388,26 @@ export default function CategoryIconPicker({
             </div>
 
             {/* نتایج */}
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">
-              {normalizeSearch(query).length < 2 ? (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5">
+              {normalizedQuery.length === 1 ? (
                 <div className="
                   flex min-h-48 flex-col items-center
                   justify-center gap-3 text-center
                 ">
-                  <Search
-                    size={34}
-                    className="text-[var(--color-text-muted)]"
-                  />
-
+                  <Search size={34} className="text-[var(--color-text-muted)]" />
                   <p className="text-sm font-medium text-[var(--color-text)]">
-                    برای پیدا کردن آیکون جست‌وجو کن
-                  </p>
-
-                  <p className="text-xs text-[var(--color-text-muted)]">
-                    تمام آیکون‌های کتابخانه Lucide در دسترس هستند.
+                    برای جست‌وجو حداقل دو حرف وارد کن.
                   </p>
                 </div>
-              ) : filteredIcons.length === 0 ? (
+              ) : matchingIcons.length === 0 ? (
                 <div className="
                   flex min-h-48 flex-col items-center
                   justify-center gap-3 text-center
                 ">
-                  <Shapes
-                    size={34}
-                    className="text-[var(--color-text-muted)]"
-                  />
-
+                  <Shapes size={34} className="text-[var(--color-text-muted)]" />
                   <p className="text-sm text-[var(--color-text)]">
                     آیکونی با این عبارت پیدا نشد.
                   </p>
-
                   <p className="text-xs text-[var(--color-text-muted)]">
                     نام انگلیسی آیکون یا عبارت دیگری را امتحان کن.
                   </p>
@@ -431,26 +415,27 @@ export default function CategoryIconPicker({
               ) : (
                 <>
                   <div className="
-                    mb-4 flex items-center justify-between gap-2
+                    mb-4 flex flex-wrap items-center justify-between gap-2
                     text-xs text-[var(--color-text-muted)]
                   ">
                     <span>
-                      {filteredIcons.length.toLocaleString("fa-IR")} نتیجه
-                      {hasMoreResults ? " اول" : ""}
+                      {matchingIcons.length.toLocaleString("fa-IR")} آیکون
+                      {normalizedQuery ? " پیدا شده" : " در کتابخانه"}
                     </span>
-
-                    {hasMoreResults && (
-                      <span>
-                        برای نتایج بیشتر جست‌وجو را دقیق‌تر کن.
-                      </span>
-                    )}
+                    <span>
+                      نمایش {(Math.min((currentPage - 1) * pageSize + 1, matchingIcons.length)).toLocaleString("fa-IR")}
+                      {" تا "}
+                      {Math.min(currentPage * pageSize, matchingIcons.length).toLocaleString("fa-IR")}
+                    </span>
                   </div>
 
                   <div className="
                     grid grid-cols-3 gap-2
-                    sm:grid-cols-4 md:grid-cols-6
+                    sm:grid-cols-4 sm:gap-3
+                    md:grid-cols-6
+                    xl:grid-cols-8
                   ">
-                    {filteredIcons.map((iconName) => {
+                    {visibleIcons.map((iconName) => {
                       const selected = value === iconName;
 
                       return (
@@ -462,9 +447,10 @@ export default function CategoryIconPicker({
                           aria-label={`انتخاب آیکون ${iconName}`}
                           aria-pressed={selected}
                           className={`
-                            relative flex min-h-24 flex-col
-                            items-center justify-center gap-3
+                            relative flex min-h-[76px] min-w-0 flex-col
+                            items-center justify-center gap-2
                             rounded-xl border p-2 transition
+                            sm:min-h-[88px] sm:gap-3 sm:rounded-2xl
                             ${
                               selected
                                 ? "border-[var(--color-accent)] bg-[var(--color-accent)]/10 text-[var(--color-accent)]"
@@ -474,17 +460,15 @@ export default function CategoryIconPicker({
                         >
                           <DynamicIcon
                             name={iconName}
-                            size={27}
+                            size={25}
                             strokeWidth={1.8}
                           />
-
                           <span
                             dir="ltr"
-                            className="w-full break-all text-center text-[10px] leading-4"
+                            className="w-full break-all text-center text-[9px] leading-4 sm:text-[10px]"
                           >
                             {iconName}
                           </span>
-
                           {selected && (
                             <span className="
                               absolute left-1 top-1
@@ -500,14 +484,54 @@ export default function CategoryIconPicker({
                       );
                     })}
                   </div>
+
+                  {totalPages > 1 && (
+                    <div className="
+                      mt-5 flex flex-wrap items-center justify-between
+                      gap-3 border-t border-[var(--color-border)] pt-4
+                    ">
+                      <span className="text-xs text-[var(--color-text-muted)]">
+                        صفحه {currentPage.toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPage((previous) => Math.max(1, previous - 1))}
+                          disabled={currentPage <= 1}
+                          className="
+                            rounded-xl border border-[var(--color-border)]
+                            px-3 py-2 text-xs text-[var(--color-text)]
+                            transition hover:bg-[var(--color-surface-2)]
+                            disabled:cursor-not-allowed disabled:opacity-40
+                          "
+                        >
+                          قبلی
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPage((previous) => Math.min(totalPages, previous + 1))}
+                          disabled={currentPage >= totalPages}
+                          className="
+                            rounded-xl border border-[var(--color-border)]
+                            px-3 py-2 text-xs text-[var(--color-text)]
+                            transition hover:bg-[var(--color-surface-2)]
+                            disabled:cursor-not-allowed disabled:opacity-40
+                          "
+                        >
+                          بعدی
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </div>
 
             {/* پایین پنجره */}
             <div className="
-              flex flex-wrap items-center justify-between gap-3
-              border-t border-[var(--color-border)] p-4
+              flex shrink-0 flex-col items-stretch gap-3
+              border-t border-[var(--color-border)] p-3
+              sm:flex-row sm:items-center sm:justify-between sm:p-4
             ">
               <div className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
                 {selectedIconExists ? (

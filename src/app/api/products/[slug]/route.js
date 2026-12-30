@@ -19,14 +19,14 @@ function getAvailableStock(product) {
 }
 
 // دریافت مسیر دسته‌بندی از ریشه تا دسته فعلی
-function getCategoryPath(categoryId, categoryMap) {
+function getCategoryPath(categoryId, categoryMap, requireActive = true) {
   const path = [];
   const visited = new Set();
 
   let current = categoryMap.get(categoryId);
 
   while (current) {
-    if (visited.has(current.id) || !current.isActive) {
+    if (visited.has(current.id) || (requireActive && !current.isActive)) {
       return null;
     }
 
@@ -306,17 +306,24 @@ export async function GET(req, { params }) {
       );
     }
 
-    // مسیر کامل دسته‌بندی
+    // مسیر دسته برای نمایش محصول حتی وقتی یکی از دسته‌ها غیرفعال است.
+    // مسیر فعال جداگانه فقط برای لینک‌های عمومی و محصولات مرتبط استفاده می‌شود.
     const categoryPath = getCategoryPath(
       product.categoryId,
-      categoryMap
+      categoryMap,
+      false
     );
 
-    // محصولات دسته غیرفعال یا دسته‌ای با والد غیرفعال
-    // در بخش عمومی نمایش داده نمی‌شوند.
+    const activeCategoryPath = getCategoryPath(
+      product.categoryId,
+      categoryMap,
+      true
+    );
+
+    // فقط ساختار خراب یا رابطهٔ ناقص دسته مانع نمایش صفحهٔ محصول می‌شود.
     if (!categoryPath) {
       return NextResponse.json(
-        { error: "محصول پیدا نشد" },
+        { error: "مسیر دسته‌بندی محصول معتبر نیست" },
         { status: 404 }
       );
     }
@@ -457,6 +464,12 @@ export async function GET(req, { params }) {
     const normalized = {
       ...publicProduct,
 
+      // اگر دسته یا یکی از والدها غیرفعال باشد، نام دسته قابل نمایش است
+      // اما لینک نامعتبر دسته در مسیر راهنما ساخته نمی‌شود.
+      category: activeCategoryPath
+        ? product.category
+        : { ...product.category, slug: null },
+
       image:
         product.images?.[0]?.url ||
         product.image,
@@ -477,7 +490,7 @@ export async function GET(req, { params }) {
         : false,
 
       // مسیر کامل دسته‌بندی برای Breadcrumb صفحه محصول
-      categoryPath,
+      categoryPath: activeCategoryPath || [],
 
       // محصولات مرتبط
       relatedProducts: finalRelated,

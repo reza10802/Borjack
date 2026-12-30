@@ -513,9 +513,14 @@ export default function AdminCategories() {
 
     if (
       form.description.length > 2000 ||
-      form.icon.length > 80
+      String(form.icon ?? "").length > 80
     ) {
       setError("طول توضیحات یا آیکون معتبر نیست.");
+      return;
+    }
+
+    if (!form.parentId && !String(form.icon ?? "").trim()) {
+      setError("برای دسته‌بندی‌های اصلی انتخاب آیکون الزامی است.");
       return;
     }
 
@@ -564,7 +569,7 @@ export default function AdminCategories() {
       const payload = {
         title: trimmedTitle,
         description: form.description.trim(),
-        icon: form.icon,
+        icon: String(form.icon ?? "").trim() || null,
         parentId: form.parentId
           ? Number(form.parentId)
           : null,
@@ -824,8 +829,9 @@ export default function AdminCategories() {
                 disabled={saving}
               />
 
-              <p className="mt-2 text-xs text-[var(--color-text-muted)]">
-                آیکون موردنظر را از کتابخانه Lucide جست‌وجو و انتخاب کن.
+              <p className="mt-2 text-xs leading-6 text-[var(--color-text-muted)]">
+                برای دسته‌های اصلی انتخاب آیکون الزامی است؛ برای زیر‌دسته‌ها اختیاری است.
+                در صورت نیاز می‌توانی آیکون زیر‌دسته را حذف کنی.
               </p>
 
               <p className="mt-2 text-xs text-[var(--color-text-muted)]">
