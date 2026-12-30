@@ -35,93 +35,11 @@ function compareCategories(a, b) {
   return a.title.localeCompare(b.title, "fa");
 }
 
-// تمام دسته‌بندی‌های فعال، حتی دسته‌های بدون محصول، نمایش داده می‌شوند.
+// صفحه اصلی فقط دسته‌های ریشه را نمایش می‌دهد؛ زیر‌دسته‌ها در منوی هدر باقی می‌مانند.
 function buildCategoryList(categories) {
-  const activeCategoryMap = new Map(
-    categories.map((category) => [category.id, category])
-  );
-
-  // زیر‌دسته فقط زمانی عمومی است که تمام والدهای آن فعال باشند.
-  const visibleCategories = categories.filter((category) => {
-    const visited = new Set();
-    let current = category;
-
-    while (current) {
-      if (visited.has(current.id)) return false;
-      visited.add(current.id);
-
-      if (current.parentId == null) return true;
-
-      current = activeCategoryMap.get(current.parentId);
-    }
-
-    return false;
-  });
-
-  const categoryMap = new Map(
-    visibleCategories.map((category) => [
-      category.id,
-      {
-        ...category,
-        children: [],
-      },
-    ])
-  );
-
-  const roots = [];
-
-  for (const category of visibleCategories) {
-    const node = categoryMap.get(category.id);
-    const parent = categoryMap.get(category.parentId);
-
-    if (parent && parent.id !== node.id) {
-      parent.children.push(node);
-    } else {
-      roots.push(node);
-    }
-  }
-
-  const sortTree = (nodes) => {
-    nodes.sort(compareCategories);
-    nodes.forEach((node) => sortTree(node.children));
-  };
-
-  sortTree(roots);
-
-  const result = [];
-  const visited = new Set();
-
-  const append = (node, depth = 0) => {
-    if (!node || visited.has(node.id)) return;
-
-    visited.add(node.id);
-
-    result.push({
-      ...node,
-      depth,
-      parentTitle:
-        node.parentId != null
-          ? categoryMap.get(node.parentId)?.title ?? null
-          : null,
-    });
-
-    for (const child of node.children) {
-      append(child, depth + 1);
-    }
-  };
-
-  roots.forEach((root) => append(root));
-
-  // رکوردهای قدیمی با والد نامعتبر یا چرخه‌ای نیز بی‌صدا حذف نشوند.
-  [...categoryMap.values()]
-    .sort(compareCategories)
-    .forEach((category) => {
-      if (!visited.has(category.id)) {
-        append(category);
-      }
-    });
-
-  return result;
+  return categories
+    .filter((category) => category.parentId == null)
+    .sort(compareCategories);
 }
 
 export default async function CategorySection() {
@@ -152,8 +70,6 @@ export default async function CategorySection() {
     title: category.title,
     slug: category.slug,
     icon: normalizeIconName(category.icon),
-    depth: category.depth,
-    parentTitle: category.parentTitle,
   }));
 
   return <CategoryCarousel categories={carouselCategories} />;
