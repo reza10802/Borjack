@@ -166,7 +166,7 @@ export default function AdminCommissionSettingsPage() {
         <p>۳. قیمت محصولات و تنوع‌های فعال باز‌محاسبه می‌شوند؛ سوابق مالی سفارش‌های قبلی تغییر نمی‌کنند.</p>
       </section>
 
-      {error && <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm leading-6 text-red-600">{error}</p>}
+      {error && <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm leading-6 text-red-600 dark:text-red-400">{error}</p>}
 
       <div className="flex flex-wrap gap-3">
         <button type="button" onClick={handleSave} disabled={loading || saving} className="rounded-xl bg-[var(--color-accent)] px-5 py-3 text-sm font-bold text-white transition hover:bg-[var(--color-accent-hover)] disabled:opacity-50">
