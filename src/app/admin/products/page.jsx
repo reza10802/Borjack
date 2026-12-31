@@ -506,7 +506,7 @@ function ProductImageGuide() {
             key={index}
             className="flex min-w-0 items-start gap-2"
           >
-            <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
+            <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-green-600 dark:text-green-400" />
             <p className="text-xs leading-6 text-[var(--color-text-muted)]">
               {tip}
             </p>
@@ -2274,7 +2274,7 @@ export default function AdminProductsPage() {
                   </p>
                 </div>
               ) : pricingPreviewError ? (
-                <p className="rounded-xl bg-red-500/10 p-3 text-sm leading-6 text-red-500">
+                <p className="rounded-xl bg-red-500/10 p-3 text-sm leading-6 text-red-500 dark:text-red-400">
                   {pricingPreviewError}
                 </p>
               ) : (
@@ -2371,7 +2371,7 @@ export default function AdminProductsPage() {
               </div>
 
               {formStockValid && formStockValue < formReservedStock && (
-                <p className="mt-3 rounded-xl bg-red-500/10 p-3 text-xs leading-6 text-red-500">
+                <p className="mt-3 rounded-xl bg-red-500/10 p-3 text-xs leading-6 text-red-500 dark:text-red-400">
                   موجودی کل نمی‌تواند کمتر از تعداد رزروشده باشد.
                 </p>
               )}
@@ -2781,12 +2781,12 @@ export default function AdminProductsPage() {
                     <strong>{stockValue.toLocaleString("fa-IR")}</strong>
                   </span>
 
-                  <span className="rounded-lg bg-blue-500/10 px-2.5 py-1.5 text-xs text-blue-600">
+                  <span className="rounded-lg bg-blue-500/10 px-2.5 py-1.5 text-xs text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
                     رزروشده:{" "}
                     {reservedStock.toLocaleString("fa-IR")}
                   </span>
 
-                  <span className="rounded-lg bg-green-500/10 px-2.5 py-1.5 text-xs text-green-600">
+                  <span className="rounded-lg bg-green-500/10 px-2.5 py-1.5 text-xs text-green-600 dark:bg-green-500/15 dark:text-green-400">
                     قابل خرید:{" "}
                     {availableStock.toLocaleString("fa-IR")}
                   </span>
@@ -2797,10 +2797,10 @@ export default function AdminProductsPage() {
                   <span
                     className={`rounded-lg px-2.5 py-1.5 text-xs ${
                       product.reviewStatus === "APPROVED"
-                        ? "bg-green-500/10 text-green-600"
+                        ? "bg-green-500/10 text-green-600 dark:bg-green-500/15 dark:text-green-400"
                         : product.reviewStatus === "REJECTED"
-                          ? "bg-red-500/10 text-red-600"
-                          : "bg-amber-500/10 text-amber-600"
+                          ? "bg-red-500/10 text-red-600 dark:bg-red-500/15 dark:text-red-400"
+                          : "bg-amber-500/10 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300"
                     }`}
                   >
                     {reviewStatus}
@@ -2809,8 +2809,8 @@ export default function AdminProductsPage() {
                   <span
                     className={`rounded-lg px-2.5 py-1.5 text-xs ${
                       product.isPublished
-                        ? "bg-green-500/10 text-green-600"
-                        : "bg-orange-500/10 text-orange-600"
+                        ? "bg-green-500/10 text-green-600 dark:bg-green-500/15 dark:text-green-400"
+                        : "bg-orange-500/10 text-orange-600 dark:bg-orange-500/15 dark:text-orange-300"
                     }`}
                   >
                     {product.isPublished
