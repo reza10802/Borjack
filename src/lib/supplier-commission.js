@@ -1,4 +1,5 @@
 import { calculateProductPricing } from "@/lib/pricing";
+import { getCommissionTiers } from "@/lib/commission-settings";
 
 /**
  * Recalculate one non-archived product and its active variants using the
@@ -7,8 +8,12 @@ import { calculateProductPricing } from "@/lib/pricing";
 export async function repriceProductWithCommission(
   tx,
   productId,
-  commissionPercentOverride = null
+  commissionPercentOverride = null,
+  commissionTiers = null
 ) {
+  const effectiveCommissionTiers =
+    commissionTiers ?? await getCommissionTiers(tx);
+
   const product = await tx.product.findFirst({
     where: {
       id: productId,
@@ -47,6 +52,7 @@ export async function repriceProductWithCommission(
       basePrice,
       discount: variant.discount ?? product.discount ?? 0,
       commissionPercentOverride,
+      commissionTiers: effectiveCommissionTiers,
     });
 
     await tx.productVariant.update({
@@ -93,6 +99,7 @@ export async function repriceProductWithCommission(
     basePrice: product.basePrice,
     discount: product.discount ?? 0,
     commissionPercentOverride,
+    commissionTiers: effectiveCommissionTiers,
   });
 
   await tx.product.update({
@@ -118,6 +125,7 @@ export async function repriceSupplierProducts(
   supplierId,
   commissionPercentOverride
 ) {
+  const commissionTiers = await getCommissionTiers(tx);
   const products = await tx.product.findMany({
     where: {
       supplierId,
@@ -133,7 +141,8 @@ export async function repriceSupplierProducts(
     const result = await repriceProductWithCommission(
       tx,
       product.id,
-      commissionPercentOverride
+      commissionPercentOverride,
+      commissionTiers
     );
 
     if (result.repriced) repricedProducts += 1;
