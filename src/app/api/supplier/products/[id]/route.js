@@ -174,7 +174,6 @@ export async function PATCH(req, { params }) {
     if (isFullEdit) {
       const requiredFields = [
         "title",
-        "basePrice",
         "categoryId",
         "image",
         "gallery",
