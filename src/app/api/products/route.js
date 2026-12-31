@@ -213,6 +213,14 @@ export async function GET(req) {
       deletedAt: null,
     };
 
+    const audience = (searchParams.get("audience") || "").trim().toUpperCase();
+    if (audience) {
+      if (!["MEN", "WOMEN", "SHARED"].includes(audience)) {
+        return NextResponse.json({ error: "فیلتر مخاطب محصول معتبر نیست" }, { status: 400 });
+      }
+      where.audience = audience;
+    }
+
     if (category) {
       where.AND = [
         {
