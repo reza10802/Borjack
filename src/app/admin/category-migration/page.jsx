@@ -58,10 +58,6 @@ export default function AdminCategoryMigrationPage() {
     [categories]
   );
   const selectedCategories = sourceCategories.filter((category) => mappings[category.id]?.selected);
-  const selectedProductAssignmentCount = selectedCategories.reduce(
-    (sum, category) => sum + Number(category.assignmentCount || 0),
-    0
-  );
   const missingMappings = selectedCategories.filter((category) => {
     const mapping = mappings[category.id];
     return !mapping?.targetCategoryId || !mapping?.audience;
@@ -196,7 +192,7 @@ export default function AdminCategoryMigrationPage() {
                       <span className="min-w-0">
                         <span className="block font-bold text-[var(--color-text)]">{category.pathLabel}</span>
                         <span className="mt-1 block text-xs text-[var(--color-text-muted)]">
-                          {category.directProductCount.toLocaleString("fa-IR")} محصول با این دسته به‌عنوان دستهٔ اصلی · {category.childCount.toLocaleString("fa-IR")} زیر‌دسته
+                          {category.directProductCount.toLocaleString("fa-IR")} محصول با این دستهٔ اصلی · {category.assignmentCount.toLocaleString("fa-IR")} اتصال دسته‌ای · {category.childCount.toLocaleString("fa-IR")} زیر‌دسته
                         </span>
                       </span>
                     </label>
