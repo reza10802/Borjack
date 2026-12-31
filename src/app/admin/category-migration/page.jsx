@@ -9,15 +9,37 @@ const AUDIENCE_LABELS = {
   SHARED: "مشترک",
 };
 
-function initialMappings(categories) {
-  return Object.fromEntries(categories.map((category) => [
-    category.id,
-    {
-      selected: true,
-      targetCategoryId: "",
-      audience: category.genderDefault || "SHARED",
-    },
-  ]));
+function normalizeCategoryLabel(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .replace(/[ي]/g, "ی")
+    .replace(/[ك]/g, "ک")
+    .replace(/(مردانه|زنانه|پسرانه|دخترانه|آقایان|اقایان|بانوان|خانمها|زنها|مردها)/g, "")
+    .replace(/[\s\u200c_-]+/g, "")
+    .toLowerCase();
+}
+
+function initialMappings(categories, allCategories) {
+  const targets = allCategories.filter(
+    (item) => item.isActive && item.isActivePath && !item.isGenderBranch
+  );
+
+  return Object.fromEntries(categories.map((category) => {
+    const normalizedTitle = normalizeCategoryLabel(category.title);
+    const matches = normalizedTitle
+      ? targets.filter((target) => normalizeCategoryLabel(target.title) === normalizedTitle)
+      : [];
+    const suggestedTarget = matches.length === 1 ? matches[0] : null;
+
+    return [
+      category.id,
+      {
+        selected: true,
+        targetCategoryId: suggestedTarget ? String(suggestedTarget.id) : "",
+        audience: category.genderDefault || "SHARED",
+      },
+    ];
+  }));
 }
 
 export default function AdminCategoryMigrationPage() {
@@ -39,7 +61,7 @@ export default function AdminCategoryMigrationPage() {
       const allCategories = Array.isArray(data.categories) ? data.categories : [];
       const oldCategories = allCategories.filter((item) => item.isGenderBranch);
       setCategories(allCategories);
-      setMappings(initialMappings(oldCategories));
+      setMappings(initialMappings(oldCategories, allCategories));
     } catch (e) {
       setError(e.message || "خطا در دریافت دسته‌بندی‌ها.");
     } finally {
@@ -130,6 +152,9 @@ export default function AdminCategoryMigrationPage() {
         <p className="mt-2 max-w-4xl text-sm leading-7 text-[var(--color-text-muted)]">
           دسته‌بندی باید نوع کالا را مشخص کند؛ مخاطب در خود محصول ثبت می‌شود. در این ابزار، هر دسته قدیمی را به دستهٔ عمومی متناظر نگاشت کن، مخاطب پیش‌فرض را بازبینی کن و سپس انتقال را انجام بده.
         </p>
+        <p className="mt-2 max-w-4xl text-xs leading-6 text-[var(--color-text-muted)]">
+          اگر نام یک زیر‌دستهٔ قدیمی با یک دستهٔ عمومی هم‌نام باشد، مقصد به‌صورت پیشنهادی پر می‌شود. همهٔ نگاشت‌ها را پیش از انتقال بازبینی کن.
+        </p>
       </header>
 
       <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-2)] p-4 text-sm leading-7 text-[var(--color-text-muted)]">
@@ -161,7 +186,7 @@ export default function AdminCategoryMigrationPage() {
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setMappings(initialMappings(sourceCategories))}
+                onClick={() => setMappings(initialMappings(sourceCategories, categories))}
                 className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold hover:border-[var(--color-accent)]"
               >
                 انتخاب همه
