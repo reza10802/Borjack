@@ -92,12 +92,19 @@ export default function ProductPage({ product }) {
         )
         : productVariants.find((variant) => variant.isDefault) || productVariants[0] || null;
 
-    const gallery =
-        product?.images?.length > 0
-            ? product.images
-            : product?.image
-                ? [{ url: product.image }]
-                : [];
+    // Product.image is the primary image; ProductImage records contain only
+    // additional gallery images. Keep the primary image first and deduplicate URLs.
+    const gallery = [
+        product?.image,
+        ...(Array.isArray(product?.images)
+            ? product.images.map((image) =>
+                typeof image === "string" ? image : image?.url
+            )
+            : []),
+    ]
+        .filter((url) => typeof url === "string" && url.trim())
+        .filter((url, index, urls) => urls.indexOf(url) === index)
+        .map((url) => ({ url }));
 
     const currentImageUrl =
         selectedVariant?.image ||
