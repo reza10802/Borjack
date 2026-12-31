@@ -145,6 +145,7 @@ enum LogAction {
   UPDATE_TASK
   DELETE_TASK
   UPDATE_COMMISSION_SETTINGS
+  MIGRATE_CATEGORIES
 }
 
 enum Priority {
@@ -288,9 +289,20 @@ model Category {
 
   products Product[]
   productCategories ProductCategory[]
+  redirects CategoryRedirect[]
 
   @@index([parentId, sortOrder])
   @@index([isActive, sortOrder])
+}
+
+model CategoryRedirect {
+  id               Int      @id @default(autoincrement())
+  oldSlug          String   @unique
+  targetCategoryId Int
+  targetCategory   Category @relation(fields: [targetCategoryId], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now())
+
+  @@index([targetCategoryId])
 }
 
 model Brand {
