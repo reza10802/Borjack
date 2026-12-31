@@ -5,6 +5,7 @@ export const PRODUCT_LIST_SELECT = {
   title: true,
   slug: true,
   image: true,
+  audience: true,
 
   // Supplier's own base price and customer-facing prices
   basePrice: true,
@@ -34,6 +35,12 @@ export const PRODUCT_LIST_SELECT = {
     select: {
       id: true,
       title: true,
+    },
+  },
+
+  categoryAssignments: {
+    include: {
+      category: { select: { id: true, title: true, slug: true, parentId: true } },
     },
   },
 
