@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin, logAction } from "@/lib/auth";
 import { isEligibleOwner } from "@/lib/supplier-lifecycle";
+import { repriceProductWithCommission } from "@/lib/supplier-commission";
 
 // POST /api/admin/products/[id]/restore
 // بازیابی محصول آرشیوشده
@@ -67,6 +68,19 @@ export async function POST(_req, { params }) {
           specs: true,
         },
       });
+
+      const supplierSettings = product.supplierId
+        ? await tx.user.findUnique({
+            where: { id: product.supplierId },
+            select: { commissionPercentOverride: true },
+          })
+        : null;
+
+      await repriceProductWithCommission(
+        tx,
+        productId,
+        supplierSettings?.commissionPercentOverride ?? null
+      );
 
       return {
         type: "RESTORED",
