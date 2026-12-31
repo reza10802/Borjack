@@ -225,6 +225,9 @@ export async function POST(req) {
       if (normalized.some((item) => !belongsToGenderBranch(item.sourceCategoryId))) {
         throw new Error("فقط دسته‌های واقعاً متعلق به شاخه مردانه یا زنانه قابل انتقال و حذف هستند.");
       }
+      if (normalized.some((item) => belongsToGenderBranch(item.targetCategoryId))) {
+        throw new Error("دسته مقصد نباید همچنان بخشی از شاخه مردانه یا زنانه باشد.");
+      }
       const hasActiveAncestorPath = (categoryId) => {
         let current = categoryMap.get(categoryId);
         const visited = new Set();
