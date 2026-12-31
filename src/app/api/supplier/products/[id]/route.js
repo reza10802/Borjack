@@ -7,6 +7,7 @@ import {
   calculateProductPricing,
   PricingError,
 } from "@/lib/pricing";
+import { getCommissionTiers } from "@/lib/commission-settings";
 import { getCategoryVariantAttributes } from "@/lib/category-variant-attributes";
 import {
   normalizeVariantPayload,
@@ -158,6 +159,7 @@ export async function PATCH(req, { params }) {
 
     const updateData = {};
     let commissionPercentOverride = null;
+    let commissionTiers = null;
 
     if (hasStock) {
       const stock = Number(body.stock);
@@ -224,6 +226,7 @@ export async function PATCH(req, { params }) {
       });
       commissionPercentOverride =
         supplierPricingSettings?.commissionPercentOverride ?? null;
+      commissionTiers = await getCommissionTiers(prisma);
 
       let pricing;
 
@@ -232,6 +235,7 @@ export async function PATCH(req, { params }) {
           basePrice: finalBasePrice,
           discount: finalDiscount,
           commissionPercentOverride,
+          commissionTiers,
         });
       } catch (error) {
         if (error instanceof PricingError) {
@@ -427,7 +431,8 @@ export async function PATCH(req, { params }) {
           body.variants,
           product,
           allowedAttributes,
-          commissionPercentOverride
+          commissionPercentOverride,
+          commissionTiers
         );
         await syncProductVariants(tx, id, normalizedVariants);
         product = await tx.product.findUnique({
