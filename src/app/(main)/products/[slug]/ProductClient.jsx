@@ -36,6 +36,7 @@ export default function ProductPage({ product }) {
     const router = useRouter();
 
     const userId = user?.id ?? null;
+    const productId = product?.id ?? null;
 
     const wishlistIdentity = `${userId ?? "guest"}:${productId ?? ""}`;
 
