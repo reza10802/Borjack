@@ -336,7 +336,7 @@ export default function ProductVariantsEditor({
 
           {unsupportedOptions.length > 0 && (
             <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-6 text-amber-700 dark:text-amber-300">
-              ویژگی {unsupportedOptions.map((item) => "«" + item.name + "»").join("، ")} در تنظیمات فعلی این دسته مجاز نیست؛ تنظیم دسته‌بندی را اصلاح یا ویژگی را حذف کن.
+              ویژگی {unsupportedOptions.map((item) => "«" + item.name + "»").join("، ")} در تنظیمات فعلی دسته فعال نیست. ترکیب‌های ذخیره‌شدهٔ قبلی همچنان قابل ویرایش‌اند؛ برای ساخت ترکیب جدید با این ویژگی، ابتدا آن را در تنظیمات دسته مجاز کن.
             </p>
           )}
 
