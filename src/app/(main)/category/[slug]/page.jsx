@@ -167,44 +167,29 @@ async function getCategoryData(slug) {
 
   const categoryIds = collectBranchIds(category.id);
 
-  // شمارش محصولات منتشرشده هر دسته
-  const productCounts = await prisma.productCategory.groupBy({
-    by: ["categoryId"],
-    where: {
-      categoryId: { in: categoryIds },
-      product: { is: PUBLISHED_PRODUCT_WHERE },
-    },
-    _count: {
-      _all: true,
-    },
-  });
-
-  const productCountMap = new Map(
-    productCounts.map((item) => [
-      item.categoryId,
-      item._count._all,
-    ])
-  );
-
-  const getBranchProductCount = (rootId) => {
+  // Count each product once even if it is assigned to multiple categories in this branch.
+  const getBranchProductCount = async (rootId) => {
     const branchIds = collectBranchIds(rootId);
-
-    return branchIds.reduce(
-      (total, id) =>
-        total + (productCountMap.get(id) || 0),
-      0
-    );
+    return prisma.product.count({
+      where: {
+        ...PUBLISHED_PRODUCT_WHERE,
+        OR: [
+          { categoryId: { in: branchIds } },
+          { categoryAssignments: { some: { categoryId: { in: branchIds } } } },
+        ],
+      },
+    });
   };
 
   // تمام زیر‌دسته‌های فعال نمایش داده می‌شوند؛ حتی اگر فعلاً محصولی نداشته باشند.
-  const childCategories = (
-    childrenMap.get(category.id) || []
-  ).map((child) => ({
-    ...child,
-    productCount: getBranchProductCount(child.id),
-  }));
+  const childCategories = await Promise.all(
+    (childrenMap.get(category.id) || []).map(async (child) => ({
+      ...child,
+      productCount: await getBranchProductCount(child.id),
+    }))
+  );
 
-  const productCount = getBranchProductCount(category.id);
+  const productCount = await getBranchProductCount(category.id);
 
   return {
     category,
