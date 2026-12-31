@@ -2445,7 +2445,7 @@ export default function AdminProductsPage() {
                   description: event.target.value,
                 }))
               }
-              className="w-full min-w-0 resize-y rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-3 text-sm leading-7 text-[var(--color-text)] outline-none focus:border-[var(--color-accent)] sm:px-4"
+              className="w-full min-w-0 resize-y max-h-80 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-3 text-sm leading-7 text-[var(--color-text)] outline-none focus:border-[var(--color-accent)] sm:px-4"
             />
           </div>
 
