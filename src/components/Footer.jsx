@@ -77,26 +77,8 @@ async function getFooterCategories() {
       ],
     });
 
-    const categoryMap = new Map(
-      categories.map((category) => [category.id, category])
-    );
-
-    // Do not link an active child whose parent chain is inactive or broken.
-    return categories.filter((category) => {
-      const visited = new Set();
-      let current = category;
-
-      while (current) {
-        if (visited.has(current.id)) return false;
-        visited.add(current.id);
-
-        if (current.parentId == null) return true;
-
-        current = categoryMap.get(current.parentId);
-      }
-
-      return false;
-    });
+    // The footer shows only active root categories; nested categories remain in the mega menu.
+    return categories.filter((category) => category.parentId == null).slice(0, 6);
   } catch (error) {
     console.error("Failed to load footer categories:", error);
     return [];
@@ -215,6 +197,11 @@ export default async function Footer() {
                   دسته‌بندی‌ای برای نمایش وجود ندارد.
                 </li>
               )}
+              <li>
+                <Link href="/#categories" className={footerLinkClass}>
+                  مشاهده همه دسته‌بندی‌ها
+                </Link>
+              </li>
             </ul>
           </nav>
 
