@@ -8,6 +8,7 @@ import {
   calculateProductPricing,
   PricingError,
 } from "@/lib/pricing";
+import { getCommissionTiers } from "@/lib/commission-settings";
 import { getCategoryVariantAttributes } from "@/lib/category-variant-attributes";
 import {
   normalizeVariantPayload,
@@ -281,6 +282,7 @@ export async function POST(req) {
     }
 
     // محاسبه قیمت مشتری فقط در سرور
+    const commissionTiers = await getCommissionTiers(prisma);
     let pricing;
 
     try {
@@ -288,6 +290,7 @@ export async function POST(req) {
         basePrice: finalBasePrice,
         discount: finalDiscount,
         commissionPercentOverride: supplier?.commissionPercentOverride ?? null,
+        commissionTiers,
       });
     } catch (error) {
       if (error instanceof PricingError) {
@@ -393,7 +396,8 @@ export async function POST(req) {
           body.variants,
           createdProduct,
           allowedAttributes,
-          supplier?.commissionPercentOverride ?? null
+          supplier?.commissionPercentOverride ?? null,
+          commissionTiers
         );
         await syncProductVariants(tx, createdProduct.id, normalizedVariants);
       }
