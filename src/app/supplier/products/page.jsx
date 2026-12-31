@@ -1339,7 +1339,7 @@ export default function SupplierProductsPage() {
               placeholder="توضیحات کامل محصول را وارد کن..."
               rows={5}
               required
-              className="w-full resize-y rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm leading-7 text-[var(--color-text)] outline-none focus:border-[var(--color-accent)]"
+              className="w-full resize-y max-h-80 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm leading-7 text-[var(--color-text)] outline-none focus:border-[var(--color-accent)]"
             />
           </div>
 
