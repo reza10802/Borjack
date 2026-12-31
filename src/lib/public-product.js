@@ -12,6 +12,7 @@ export const PUBLIC_PRODUCT_SCALARS = {
   title: true,
   slug: true,
   categoryId: true,
+  audience: true,
   brandId: true,
   price: true,
   originalPrice: true,
