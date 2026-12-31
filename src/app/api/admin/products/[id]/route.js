@@ -15,7 +15,6 @@ import {
   calculateProductPricing,
   PricingError,
 } from "@/lib/pricing";
-import { getCommissionTiers } from "@/lib/commission-settings";
 import { getCategoryVariantAttributes } from "@/lib/category-variant-attributes";
 import { repriceProductWithCommission } from "@/lib/supplier-commission";
 import {
@@ -733,12 +732,10 @@ export async function PATCH(req, { params }) {
           return { type: "BASE_PRICE_REQUIRED" };
         }
 
-        const commissionTiers = await getCommissionTiers(tx);
         const pricing = calculateProductPricing({
           basePrice: Number(effectiveBasePrice),
           discount: Number(effectiveDiscount),
           commissionPercentOverride,
-          commissionTiers,
         });
 
         Object.assign(updateData, {
@@ -783,7 +780,6 @@ export async function PATCH(req, { params }) {
           product,
           allowedAttributes,
           commissionPercentOverride,
-          await getCommissionTiers(tx)
         );
         await syncProductVariants(tx, productId, normalizedVariants);
         product = await tx.product.findUnique({
