@@ -1228,28 +1228,41 @@ export default function SupplierProductsPage() {
 
               <div className="mt-4">
                 <label className="mb-2 block text-sm font-medium">دسته‌بندی‌های دیگر</label>
-                <select
-                  multiple
-                  size={5}
-                  value={(form.categoryIds || []).map(String).filter((id) => id !== String(form.categoryId))}
-                  onChange={(event) => {
-                    const selectedIds = Array.from(event.target.selectedOptions).map((option) => option.value);
-                    setForm((prev) => ({
-                      ...prev,
-                      categoryIds: [...new Set([String(prev.categoryId), ...selectedIds].filter(Boolean))],
-                    }));
-                  }}
-                  disabled={categoriesLoading}
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] disabled:opacity-50"
-                >
-                  {categories.map((category) => (
-                    <option key={category.id} value={String(category.id)}>
-                      {category.title}
-                    </option>
-                  ))}
-                </select>
+                <div className="max-h-56 space-y-1 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-2">
+                  {categories
+                    .filter((category) => String(category.id) !== String(form.categoryId))
+                    .map((category) => {
+                      const optionId = String(category.id);
+                      const checked = (form.categoryIds || []).map(String).includes(optionId);
+                      return (
+                        <label key={category.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm transition hover:bg-[var(--color-surface-2)]">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={categoriesLoading}
+                            onChange={(event) => setForm((prev) => {
+                              const selected = new Set(
+                                (prev.categoryIds || []).map(String).filter((id) => id !== String(prev.categoryId))
+                              );
+                              if (event.target.checked) selected.add(optionId);
+                              else selected.delete(optionId);
+                              return {
+                                ...prev,
+                                categoryIds: [...new Set([String(prev.categoryId), ...selected].filter(Boolean))],
+                              };
+                            })}
+                            className="h-4 w-4 accent-[var(--color-accent)]"
+                          />
+                          <span>{category.title}</span>
+                        </label>
+                      );
+                    })}
+                  {categories.length <= 1 && (
+                    <p className="px-2 py-3 text-xs text-[var(--color-text-muted)]">دستهٔ دیگری برای انتخاب وجود ندارد.</p>
+                  )}
+                </div>
                 <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
-                  محصول در دستهٔ اصلی و تمام دسته‌های انتخاب‌شده نمایش داده می‌شود.
+                  دستهٔ اصلی بالا به‌صورت خودکار حفظ می‌شود. با علامت‌زدن هر ردیف، محصول در آن دسته هم نمایش داده می‌شود.
                 </p>
               </div>
 
