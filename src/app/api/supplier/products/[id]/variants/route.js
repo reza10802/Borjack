@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireSupplier, logAction } from "@/lib/auth";
 import { getCategoryVariantAttributes } from "@/lib/category-variant-attributes";
+import { getCommissionTiers } from "@/lib/commission-settings";
 import {
   normalizeVariantPayload,
   syncProductVariants,
@@ -56,11 +57,13 @@ export async function POST(req, { params }) {
       });
       const commissionPercentOverride =
         supplierSettings?.commissionPercentOverride ?? null;
+      const commissionTiers = await getCommissionTiers(tx);
       const normalized = normalizeVariantPayload(
         body,
         product,
         allowedAttributes,
-        commissionPercentOverride
+        commissionPercentOverride,
+        commissionTiers
       );
       const variants = await syncProductVariants(tx, productId, normalized);
       return { type: "UPDATED", product, variants };
