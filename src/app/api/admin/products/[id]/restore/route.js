@@ -82,10 +82,19 @@ export async function POST(_req, { params }) {
         supplierSettings?.commissionPercentOverride ?? null
       );
 
+      const currentProduct = await tx.product.findUnique({
+        where: { id: productId },
+        include: {
+          category: { select: { id: true, title: true } },
+          images: true,
+          specs: true,
+        },
+      });
+
       return {
         type: "RESTORED",
         product,
-        restoredProduct,
+        restoredProduct: currentProduct || restoredProduct,
       };
     });
 
