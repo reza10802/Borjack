@@ -21,15 +21,13 @@ function calculateVariantPricing(
   basePrice,
   discount,
   label = "این تنوع",
-  commissionPercentOverride = null,
-  commissionTiers = undefined
+  commissionPercentOverride = null
 ) {
   try {
     return calculateProductPricing({
       basePrice,
       discount,
       commissionPercentOverride,
-      commissionTiers,
     });
   } catch (error) {
     if (error instanceof PricingError) {
@@ -57,8 +55,7 @@ export function normalizeVariantPayload(
   input,
   fallback = {},
   allowedAttributes = null,
-  commissionPercentOverride = null,
-  commissionTiers = undefined
+  commissionPercentOverride = null
 ) {
   if (input === undefined) return null;
 
@@ -80,8 +77,7 @@ export function normalizeVariantPayload(
         basePrice,
         discount,
         "قیمت محصول",
-        commissionPercentOverride,
-        commissionTiers
+        commissionPercentOverride
       );
       return [{
         optionKey: "__DEFAULT__",
@@ -327,8 +323,7 @@ export function normalizeVariantPayload(
       basePrice,
       discount,
       "قیمت ترکیب شماره " + (index + 1),
-      commissionPercentOverride,
-      commissionTiers
+      commissionPercentOverride
     );
 
     return {
