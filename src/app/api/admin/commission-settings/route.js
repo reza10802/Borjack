@@ -18,7 +18,7 @@ export async function GET(req) {
   try {
     const [tiers, productCount] = await Promise.all([
       getCommissionTiers(prisma),
-      prisma.product.count({ where: { deletedAt: null, basePrice: { not: null } } }),
+      prisma.product.count({ where: { deletedAt: null } }),
     ]);
 
     return NextResponse.json({
