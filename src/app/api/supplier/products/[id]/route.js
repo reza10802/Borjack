@@ -197,7 +197,7 @@ export async function PATCH(req, { params }) {
         specs,
       } = body;
 
-      const finalBasePrice = Number(basePrice);
+      const finalBasePrice = has(body, "basePrice") ? Number(basePrice) : null;
       const finalDiscount = Number(discount ?? 0);
       const finalCategoryId = Number(categoryId);
 
@@ -209,11 +209,6 @@ export async function PATCH(req, { params }) {
         !description.trim() ||
         typeof image !== "string" ||
         !image.trim() ||
-        !Number.isSafeInteger(finalBasePrice) ||
-        finalBasePrice <= 0 ||
-        !Number.isSafeInteger(finalDiscount) ||
-        finalDiscount < 0 ||
-        finalDiscount > 99 ||
         !Number.isSafeInteger(finalCategoryId) ||
         finalCategoryId <= 0
       ) {
@@ -228,20 +223,34 @@ export async function PATCH(req, { params }) {
         supplierPricingSettings?.commissionPercentOverride ?? null;
       commissionTiers = await getCommissionTiers(prisma);
 
-      let pricing;
-
-      try {
-        pricing = calculateProductPricing({
-          basePrice: finalBasePrice,
-          discount: finalDiscount,
-          commissionPercentOverride,
-          commissionTiers,
-        });
-      } catch (error) {
-        if (error instanceof PricingError) {
-          return badRequest(error.message);
+      let pricing = null;
+      if (hasPricingChange) {
+        if (
+          !has(body, "basePrice") ||
+          !Number.isSafeInteger(finalBasePrice) ||
+          finalBasePrice <= 0 ||
+          !Number.isSafeInteger(finalDiscount) ||
+          finalDiscount < 0 ||
+          finalDiscount > 99
+        ) {
+          return badRequest(
+            "برای تغییر قیمت یا تخفیف، قیمت پایه معتبر و درصد تخفیف بین صفر تا ۹۹ وارد کنید."
+          );
         }
-        throw error;
+
+        try {
+          pricing = calculateProductPricing({
+            basePrice: finalBasePrice,
+            discount: finalDiscount,
+            commissionPercentOverride,
+            commissionTiers,
+          });
+        } catch (error) {
+          if (error instanceof PricingError) {
+            return badRequest(error.message);
+          }
+          throw error;
+        }
       }
 
       // تصویر اصلی جداگانه است؛ حداکثر ۸ تصویر گالری
@@ -276,12 +285,16 @@ export async function PATCH(req, { params }) {
       Object.assign(updateData, {
         title: title.trim(),
 
-        // تمام مقادیر مالی توسط موتور قیمت‌گذاری محاسبه می‌شوند.
-        basePrice: pricing.basePrice,
-        commissionPercent: pricing.commissionPercent,
-        price: pricing.price,
-        originalPrice: pricing.originalPrice,
-        discount: pricing.discount,
+        // قیمت محصولات قدیمی بدون قیمت پایه، در ویرایش محتوایی حفظ می‌شود.
+        ...(pricing
+          ? {
+              basePrice: pricing.basePrice,
+              commissionPercent: pricing.commissionPercent,
+              price: pricing.price,
+              originalPrice: pricing.originalPrice,
+              discount: pricing.discount,
+            }
+          : {}),
 
         categoryId: finalCategoryId,
         ...(has(body, "audience") ? { audience: normalizeProductAudience(body.audience) } : {}),
