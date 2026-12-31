@@ -218,7 +218,9 @@ export async function GET(req) {
       if (!["MEN", "WOMEN", "SHARED"].includes(audience)) {
         return NextResponse.json({ error: "فیلتر مخاطب محصول معتبر نیست" }, { status: 400 });
       }
-      where.audience = audience;
+      where.audience = audience === "MEN" || audience === "WOMEN"
+        ? { in: [audience, "SHARED"] }
+        : audience;
     }
 
     if (category) {
