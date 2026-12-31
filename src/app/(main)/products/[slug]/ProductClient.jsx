@@ -508,14 +508,18 @@ export default function ProductPage({ product }) {
                             )}
                         </div>
                         <div className="flex flex-wrap gap-2">
-                            {product.category?.title && product.category?.slug && (
+                            {(Array.isArray(product.categoryAssignments) && product.categoryAssignments.length
+                                ? product.categoryAssignments.map((assignment) => assignment.category).filter((category) => category?.title && category?.slug && category.isActive !== false)
+                                : product.category?.title && product.category?.slug ? [product.category] : []
+                            ).map((category) => (
                                 <Link
-                                    href={`/category/${product.category.slug}`}
+                                    key={category.id || category.slug}
+                                    href={"/category/" + encodeURIComponent(category.slug)}
                                     className="rounded-full bg-[var(--color-surface-2)] px-3 py-1 text-xs text-[var(--color-accent)] transition hover:opacity-80"
                                 >
-                                    {product.category.title}
+                                    {category.title}
                                 </Link>
-                            )}
+                            ))}
 
                             {product.brand?.title && product.brand?.slug && (
                                 <Link
