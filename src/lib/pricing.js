@@ -12,6 +12,57 @@ export const COMMISSION_TIERS = [
   { maxPrice: Infinity, percent: 10 },
 ];
 
+export function normalizeCommissionTiers(value) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 20) {
+    throw new PricingError(
+      "INVALID_COMMISSION_TIERS",
+      "پلکان کمیسیون باید بین ۱ تا ۲۰ ردیف داشته باشد."
+    );
+  }
+
+  const tiers = value.map((item, index) => {
+    const maxPrice = item?.maxPrice === null ? Infinity : Number(item?.maxPrice);
+    const percent = Number(item?.percent);
+
+    if (
+      (!Number.isSafeInteger(maxPrice) && maxPrice !== Infinity) ||
+      maxPrice <= 0 ||
+      maxPrice > MAX_DB_INT && maxPrice !== Infinity ||
+      !Number.isSafeInteger(percent) ||
+      percent < 0 ||
+      percent > 100
+    ) {
+      throw new PricingError(
+        "INVALID_COMMISSION_TIERS",
+        `اطلاعات پلکان شماره ${index + 1} معتبر نیست.`
+      );
+    }
+
+    return { maxPrice, percent };
+  });
+
+  if (tiers[tiers.length - 1].maxPrice !== Infinity) {
+    throw new PricingError(
+      "INVALID_COMMISSION_TIERS",
+      "آخرین پلکان باید سقف قیمت نامحدود داشته باشد."
+    );
+  }
+
+  for (let index = 0; index < tiers.length - 1; index += 1) {
+    if (
+      tiers[index].maxPrice === Infinity ||
+      (index > 0 && tiers[index - 1].maxPrice >= tiers[index].maxPrice)
+    ) {
+      throw new PricingError(
+        "INVALID_COMMISSION_TIERS",
+        "سقف قیمت پلکان‌ها باید به‌ترتیب صعودی و بدون تکرار باشد."
+      );
+    }
+  }
+
+  return tiers;
+}
+
 export class PricingError extends Error {
   constructor(code, message) {
     super(message);
@@ -20,7 +71,11 @@ export class PricingError extends Error {
   }
 }
 
-export function getCommissionPercent(basePrice, commissionPercentOverride = null) {
+export function getCommissionPercent(
+  basePrice,
+  commissionPercentOverride = null,
+  commissionTiers = COMMISSION_TIERS
+) {
   if (
     !Number.isSafeInteger(basePrice) ||
     basePrice <= 0 ||
@@ -47,7 +102,8 @@ export function getCommissionPercent(basePrice, commissionPercentOverride = null
     return commissionPercentOverride;
   }
 
-  const tier = COMMISSION_TIERS.find(
+  const normalizedTiers = normalizeCommissionTiers(commissionTiers);
+  const tier = normalizedTiers.find(
     (item) => basePrice < item.maxPrice
   );
 
@@ -88,6 +144,7 @@ export function calculateProductPricing({
   basePrice,
   discount = 0,
   commissionPercentOverride = null,
+  commissionTiers = COMMISSION_TIERS,
 }) {
   if (
     !Number.isSafeInteger(basePrice) ||
@@ -113,7 +170,7 @@ export function calculateProductPricing({
 
   // کمیسیون دستی فروشنده در اولویت است؛ در غیر این صورت از پلکان پیش‌فرض استفاده می‌شود.
   const commissionPercent =
-    getCommissionPercent(basePrice, commissionPercentOverride);
+    getCommissionPercent(basePrice, commissionPercentOverride, commissionTiers);
 
   const base = BigInt(basePrice);
   const percent = BigInt(discount);
