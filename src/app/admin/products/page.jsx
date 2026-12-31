@@ -31,6 +31,8 @@ const emptyForm = {
   basePrice: "",
   discount: "0",
   categoryId: "",
+  categoryIds: [],
+  audience: "",
   image: "",
   gallery: [],
   description: "",
@@ -1499,6 +1501,8 @@ export default function AdminProductsPage() {
     const payload = {
       title: form.title.trim(),
       categoryId: Number(form.categoryId),
+      categoryIds: [...new Set([String(form.categoryId), ...(form.categoryIds || []).map(String)])].filter(Boolean).map(Number),
+      audience: form.audience || null,
       image: mainImage,
       gallery: additionalGallery,
       description: form.description.trim(),
@@ -1752,6 +1756,10 @@ export default function AdminProductsPage() {
         product.categoryId ??
         product.category?.id ??
         "",
+      categoryIds: Array.isArray(product.categoryAssignments) && product.categoryAssignments.length
+        ? product.categoryAssignments.map((item) => String(item.categoryId ?? item.category?.id ?? "")).filter(Boolean)
+        : [String(product.categoryId ?? product.category?.id ?? "")].filter(Boolean),
+      audience: product.audience || "",
       image: mainImage,
       gallery,
       description: product.description || "",
@@ -1924,6 +1932,10 @@ export default function AdminProductsPage() {
                   setForm((prev) => ({
                     ...prev,
                     categoryId: selected?.value ?? "",
+                    categoryIds: [...new Set([
+                      ...(prev.categoryIds || []).map(String),
+                      ...(selected?.value != null ? [String(selected.value)] : []),
+                    ])],
                   }))
                 }
                 filterOption={(option, inputValue) => {
@@ -1970,6 +1982,46 @@ export default function AdminProductsPage() {
                 className="min-w-0 text-sm"
                 classNamePrefix="react-select"
               />
+
+              <div className="mt-4">
+                <label className="mb-2 block text-sm font-medium">دسته‌بندی‌های دیگر</label>
+                <select
+                  multiple
+                  size={5}
+                  value={(form.categoryIds || []).map(String).filter((id) => id !== String(form.categoryId))}
+                  onChange={(event) => {
+                    const selectedIds = Array.from(event.target.selectedOptions).map((option) => option.value);
+                    setForm((prev) => ({
+                      ...prev,
+                      categoryIds: [...new Set([String(prev.categoryId), ...selectedIds].filter(Boolean))],
+                    }));
+                  }}
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)]"
+                >
+                  {categoryOptions.filter((option) => !option.isDisabled).map((option) => (
+                    <option key={option.value} value={String(option.value)}>
+                      {Array(option.depth || 0).fill("　").join("") + option.title}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
+                  محصول در دستهٔ اصلی بالا و همهٔ دسته‌های انتخاب‌شدهٔ این فهرست نمایش داده می‌شود.
+                </p>
+              </div>
+
+              <div className="mt-4">
+                <label className="mb-2 block text-sm font-medium">مناسب برای</label>
+                <select
+                  value={form.audience || ""}
+                  onChange={(event) => setForm((prev) => ({ ...prev, audience: event.target.value }))}
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)]"
+                >
+                  <option value="">تعیین نشده / کاربرد عمومی</option>
+                  <option value="MEN">مردانه</option>
+                  <option value="WOMEN">زنانه</option>
+                  <option value="SHARED">مشترک</option>
+                </select>
+              </div>
 
               <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
                 زیر‌دسته‌ها با تورفتگی از دسته اصلی مشخص شده‌اند. می‌توانی نام دسته یا نام والد آن را جست‌وجو کنی. دسته‌های غیرفعال قابل انتخاب نیستند.
