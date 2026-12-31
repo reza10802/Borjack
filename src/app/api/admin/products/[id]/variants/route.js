@@ -37,7 +37,18 @@ export async function POST(req, { params }) {
           id: true, title: true, categoryId: true, supplierId: true,
           basePrice: true, commissionPercent: true, price: true,
           originalPrice: true, discount: true, stock: true,
-          reservedStock: true, deletedAt: true,
+          reservedStock: true,
+          variants: {
+            select: {
+              optionKey: true,
+              options: true,
+              basePrice: true,
+              commissionPercent: true,
+              price: true,
+              originalPrice: true,
+              discount: true,
+            },
+          }, deletedAt: true,
         },
       });
       if (!product || product.deletedAt) return { type: "NOT_FOUND" };
