@@ -54,7 +54,7 @@ export default function AdminCategoryMigrationPage() {
     [categories]
   );
   const targetCategories = useMemo(
-    () => categories.filter((item) => item.isActive && !item.isGenderBranch),
+    () => categories.filter((item) => item.isActive && item.isActivePath && !item.isGenderBranch),
     [categories]
   );
   const selectedCategories = sourceCategories.filter((category) => mappings[category.id]?.selected);
