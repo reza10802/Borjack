@@ -1893,7 +1893,7 @@ export default function AdminProductsPage() {
 
           <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             {/* عنوان */}
-            <div className="min-w-0">
+            <div className="min-w-0 sm:col-span-2">
               <label className="mb-2 block text-sm font-medium">
                 عنوان محصول
               </label>
@@ -1913,78 +1913,103 @@ export default function AdminProductsPage() {
             </div>
 
             {/* دسته‌بندی */}
-            <div className="min-w-0">
-              <label className="mb-2 block text-sm font-medium">
-                دسته‌بندی
-              </label>
+            <div className="min-w-0 grid gap-4 sm:col-span-2 sm:grid-cols-2 sm:items-start">
+              {/* دسته اصلی و مخاطب */}
+              <div className="min-w-0 space-y-4">
+                <div className="min-w-0">
+                  <label className="mb-2 block text-sm font-medium">
+                    دسته‌بندی اصلی
+                  </label>
 
-              <Select
-                styles={selectStyles}
-                options={categoryOptions}
-                value={
-                  categoryOptions.find(
-                    (item) =>
-                      String(item.value) ===
-                      String(form.categoryId)
-                  ) || null
-                }
-                onChange={(selected) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    categoryId: selected?.value ?? "",
-                    categoryIds: [...new Set([
-                      ...(prev.categoryIds || []).map(String),
-                      ...(selected?.value != null ? [String(selected.value)] : []),
-                    ])],
-                  }))
-                }
-                filterOption={(option, inputValue) => {
-                  const query = normalizeCategorySearch(inputValue);
+                  <Select
+                    styles={selectStyles}
+                    options={categoryOptions}
+                    value={
+                      categoryOptions.find(
+                        (item) =>
+                          String(item.value) ===
+                          String(form.categoryId)
+                      ) || null
+                    }
+                    onChange={(selected) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        categoryId: selected?.value ?? "",
+                        categoryIds: [...new Set([
+                          ...(prev.categoryIds || []).map(String),
+                          ...(selected?.value != null ? [String(selected.value)] : []),
+                        ])],
+                      }))
+                    }
+                    filterOption={(option, inputValue) => {
+                      const query = normalizeCategorySearch(inputValue);
 
-                  if (!query) return true;
+                      if (!query) return true;
 
-                  return normalizeCategorySearch(
-                    option.data.searchText || option.data.title
-                  ).includes(query);
-                }}
-                formatOptionLabel={(option) => (
-                  <div
-                    className="flex min-w-0 items-center gap-2"
-                    style={{ paddingRight: `${option.depth * 14}px` }}
-                  >
-                    {option.depth > 0 && (
-                      <span
-                        aria-hidden="true"
-                        className="shrink-0 text-[var(--color-text-muted)]"
+                      return normalizeCategorySearch(
+                        option.data.searchText || option.data.title
+                      ).includes(query);
+                    }}
+                    formatOptionLabel={(option) => (
+                      <div
+                        className="flex min-w-0 items-center gap-2"
+                        style={{ paddingRight: `${option.depth * 14}px` }}
                       >
-                        └
-                      </span>
+                        {option.depth > 0 && (
+                          <span
+                            aria-hidden="true"
+                            className="shrink-0 text-[var(--color-text-muted)]"
+                          >
+                            └
+                          </span>
+                        )}
+
+                        <span className="min-w-0 truncate">
+                          {option.title}
+                        </span>
+
+                        {option.isDisabled && (
+                          <span className="mr-auto shrink-0 text-[10px] text-[var(--color-text-muted)]">
+                            غیرفعال
+                          </span>
+                        )}
+                      </div>
                     )}
+                    placeholder="انتخاب دسته‌بندی"
+                    noOptionsMessage={() => "دسته‌بندی‌ای یافت نشد"}
+                    isSearchable
+                    isClearable
+                    isOptionDisabled={(option) => option.isDisabled}
+                    className="min-w-0 text-sm"
+                    classNamePrefix="react-select"
+                  />
+                  <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
+                    دسته‌بندی اصلی محصول را انتخاب کن. زیر‌دسته‌ها با تورفتگی مشخص شده‌اند.
+                  </p>
+                </div>
 
-                    <span className="min-w-0 truncate">
-                      {option.title}
-                    </span>
+                <div className="min-w-0">
+                  <label className="mb-2 block text-sm font-medium">
+                    مناسب برای
+                  </label>
+                  <select
+                    value={form.audience || ""}
+                    onChange={(event) => setForm((prev) => ({ ...prev, audience: event.target.value }))}
+                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)]"
+                  >
+                    <option value="">تعیین نشده / کاربرد عمومی</option>
+                    <option value="MEN">مردانه</option>
+                    <option value="WOMEN">زنانه</option>
+                    <option value="SHARED">مشترک</option>
+                  </select>
+                </div>
+              </div>
 
-                    {option.isDisabled && (
-                      <span className="mr-auto shrink-0 text-[10px] text-[var(--color-text-muted)]">
-                        غیرفعال
-                      </span>
-                    )}
-                  </div>
-                )}
-                placeholder="انتخاب دسته‌بندی"
-                noOptionsMessage={() =>
-                  "دسته‌بندی‌ای یافت نشد"
-                }
-                isSearchable
-                isClearable
-                isOptionDisabled={(option) => option.isDisabled}
-                className="min-w-0 text-sm"
-                classNamePrefix="react-select"
-              />
-
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium">دسته‌بندی‌های دیگر</label>
+              {/* دسته‌بندی‌های اضافی */}
+              <div className="min-w-0">
+                <label className="mb-2 block text-sm font-medium">
+                  دسته‌بندی‌های دیگر
+                </label>
                 <div className="max-h-56 space-y-1 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-2">
                   {categoryOptions
                     .filter((option) => !option.isDisabled && String(option.value) !== String(form.categoryId))
@@ -2018,31 +2043,15 @@ export default function AdminProductsPage() {
                       );
                     })}
                   {categoryOptions.filter((option) => !option.isDisabled && String(option.value) !== String(form.categoryId)).length === 0 && (
-                    <p className="px-2 py-3 text-xs text-[var(--color-text-muted)]">دستهٔ دیگری برای انتخاب وجود ندارد.</p>
+                    <p className="px-2 py-3 text-xs text-[var(--color-text-muted)]">
+                      دستهٔ دیگری برای انتخاب وجود ندارد.
+                    </p>
                   )}
                 </div>
-                <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
-                  دستهٔ اصلی بالا به‌صورت خودکار حفظ می‌شود. با علامت‌زدن هر ردیف، محصول در آن دسته هم نمایش داده می‌شود.
+                <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
+                  محصول علاوه بر دستهٔ اصلی، در دسته‌های انتخاب‌شده نیز نمایش داده می‌شود.
                 </p>
               </div>
-
-              <div className="mt-4">
-                <label className="mb-2 block text-sm font-medium">مناسب برای</label>
-                <select
-                  value={form.audience || ""}
-                  onChange={(event) => setForm((prev) => ({ ...prev, audience: event.target.value }))}
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)]"
-                >
-                  <option value="">تعیین نشده / کاربرد عمومی</option>
-                  <option value="MEN">مردانه</option>
-                  <option value="WOMEN">زنانه</option>
-                  <option value="SHARED">مشترک</option>
-                </select>
-              </div>
-
-              <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
-                زیر‌دسته‌ها با تورفتگی از دسته اصلی مشخص شده‌اند. می‌توانی نام دسته یا نام والد آن را جست‌وجو کنی. دسته‌های غیرفعال قابل انتخاب نیستند.
-              </p>
             </div>
 
             {/* مالک محصول */}
