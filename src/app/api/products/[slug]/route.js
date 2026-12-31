@@ -466,7 +466,7 @@ export async function GET(req, { params }) {
         rating: item.rating,
         reviewCount: item.reviewCount,
         availableStock: item.availableStock,
-        image: item.images?.[0]?.url || item.image,
+        image: item.image || item.images?.[0]?.url,
         slug: item.slug,
       }));
 
@@ -493,9 +493,8 @@ export async function GET(req, { params }) {
             }
       )),
 
-      image:
-        product.images?.[0]?.url ||
-        product.image,
+      // Keep the primary image separate from additional gallery images.
+      image: product.image || product.images?.[0]?.url,
 
       availableStock: getAvailableStock(product),
 
