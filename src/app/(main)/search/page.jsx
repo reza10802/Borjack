@@ -121,6 +121,7 @@ function SearchContentState({
     initialCategory,
     initialBrand,
     initialTag,
+    initialAudience,
 }) {
     // Search and filters
     const [query, setQuery] = useState(initialQuery);
@@ -135,6 +136,10 @@ function SearchContentState({
 
     const [selectedTag, setSelectedTag] = useState(
         initialTag || "همه"
+    );
+
+    const [selectedAudience, setSelectedAudience] = useState(
+        initialAudience || "همه"
     );
 
     // Filter options
@@ -254,6 +259,10 @@ function SearchContentState({
             params.set("tag", selectedTag);
         }
 
+        if (selectedAudience !== "همه") {
+            params.set("audience", selectedAudience);
+        }
+
         if (sort !== "default") {
             params.set("sort", sort);
         }
@@ -281,6 +290,7 @@ function SearchContentState({
         selectedCategory,
         selectedBrand,
         selectedTag,
+        selectedAudience,
         sort,
         priceFilter,
         onlyDiscount,
@@ -355,6 +365,7 @@ function SearchContentState({
         setSelectedCategory("همه");
         setSelectedBrand("همه");
         setSelectedTag("همه");
+        setSelectedAudience("همه");
         setPriceFilter("all");
         setOnlyDiscount(false);
         setOnlyInStock(false);
@@ -381,6 +392,23 @@ function SearchContentState({
                     instanceId={`${scope}-category-select`}
                     onChange={updateFilter(setSelectedCategory)}
                     options={categoryOptions}
+                />
+            </div>
+
+            <div>
+                <label className="mb-2 block text-xs font-bold text-[var(--color-text-muted)]">
+                    مناسب برای
+                </label>
+                <Select
+                    value={selectedAudience}
+                    instanceId={`${scope}-audience-select`}
+                    onChange={updateFilter(setSelectedAudience)}
+                    options={[
+                        { value: "همه", label: "همه" },
+                        { value: "MEN", label: "مردانه" },
+                        { value: "WOMEN", label: "زنانه" },
+                        { value: "SHARED", label: "مشترک" },
+                    ]}
                 />
             </div>
 
@@ -523,6 +551,9 @@ function SearchContentState({
         selectedCategory !== "همه" ? selectedCategory : null,
         selectedBrand !== "همه" ? selectedBrand : null,
         selectedTag !== "همه" ? selectedTag : null,
+        selectedAudience !== "همه"
+            ? ({ MEN: "مردانه", WOMEN: "زنانه", SHARED: "مشترک" }[selectedAudience] || selectedAudience)
+            : null,
         priceFilter !== "all"
             ? priceOptions.find((option) => option.value === priceFilter)?.label
             : null,
@@ -735,6 +766,7 @@ function SearchContent() {
             initialCategory={searchParams.get("category") || ""}
             initialBrand={searchParams.get("brand") || ""}
             initialTag={searchParams.get("tag") || ""}
+            initialAudience={searchParams.get("audience") || ""}
         />
     );
 }
