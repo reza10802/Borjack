@@ -227,6 +227,9 @@ function AdminOrderFulfillments({ order, onUpdated }) {
         const previousTrackingCode = fulfillment.trackingCode || "";
         const statusChanged = draft.status !== fulfillment.status;
         const trackingChanged = trackingCode !== previousTrackingCode;
+        const issueNoteChanged =
+            draft.status === "ISSUE" &&
+            draft.issueNote.trim() !== (fulfillment.issueNote || "").trim();
 
         const showError = (message) => {
             setFeedback((previous) => ({
@@ -243,8 +246,8 @@ function AdminOrderFulfillments({ order, onUpdated }) {
             showError("برای تغییر مدیریتی، ثبت دلیل الزامی است.");
             return;
         }
-        if (!statusChanged && !trackingChanged) {
-            showError("وضعیت یا کد رهگیری را تغییر بده.");
+        if (!statusChanged && !trackingChanged && !issueNoteChanged) {
+            showError("وضعیت، کد رهگیری یا توضیح مشکل را تغییر بده.");
             return;
         }
         if (draft.status === "SHIPPED" && !trackingCode) {
@@ -255,7 +258,11 @@ function AdminOrderFulfillments({ order, onUpdated }) {
             showError("کد رهگیری خالی قابل ثبت نیست.");
             return;
         }
-        if (statusChanged && draft.status === "ISSUE" && !draft.issueNote.trim()) {
+        if (
+            draft.status === "ISSUE" &&
+            (statusChanged || issueNoteChanged) &&
+            !draft.issueNote.trim()
+        ) {
             showError("برای ثبت وضعیت دارای مشکل، توضیح مشکل الزامی است.");
             return;
         }
@@ -263,7 +270,7 @@ function AdminOrderFulfillments({ order, onUpdated }) {
         const payload = { reason };
         if (statusChanged) payload.status = draft.status;
         if (trackingChanged) payload.trackingCode = trackingCode;
-        if (statusChanged && draft.status === "ISSUE") {
+        if (draft.status === "ISSUE" && (statusChanged || issueNoteChanged)) {
             payload.issueNote = draft.issueNote.trim();
         }
 
