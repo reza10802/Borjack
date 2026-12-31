@@ -252,6 +252,7 @@ export default function SupplierProductsPage() {
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [editingProductId, setEditingProductId] = useState(null);
+  const [editingProductHasLegacyPricing, setEditingProductHasLegacyPricing] = useState(false);
 
   const [editConfirmProduct, setEditConfirmProduct] =
     useState(null);
@@ -458,6 +459,7 @@ export default function SupplierProductsPage() {
       setForm(EMPTY_FORM);
       setFormError("");
       setEditingProductId(null);
+      setEditingProductHasLegacyPricing(false);
       return;
     }
 
@@ -469,6 +471,7 @@ export default function SupplierProductsPage() {
     });
 
     setEditingProductId(null);
+    setEditingProductHasLegacyPricing(false);
     setFormError("");
     setNotice("");
     setShowForm(true);
@@ -510,6 +513,7 @@ export default function SupplierProductsPage() {
       }
 
       const product = data.product;
+      setEditingProductHasLegacyPricing(product.basePrice == null);
 
       const imageUrls = Array.isArray(product.images)
         ? product.images
@@ -806,6 +810,12 @@ export default function SupplierProductsPage() {
 
     setFormError("");
 
+    const isEditing = Boolean(editingProductId);
+    const preserveLegacyPricing =
+      isEditing &&
+      editingProductHasLegacyPricing &&
+      form.basePrice.trim() === "";
+
     const title = form.title.trim();
     const description = form.description.trim();
 
@@ -834,15 +844,17 @@ export default function SupplierProductsPage() {
       return;
     }
 
-    if (!Number.isSafeInteger(basePrice) || basePrice <= 0) {
+    if (
+      !preserveLegacyPricing &&
+      (!Number.isSafeInteger(basePrice) || basePrice <= 0)
+    ) {
       setFormError("قیمت پایه باید یک عدد صحیح و مثبت باشد.");
       return;
     }
 
     if (
-      !Number.isSafeInteger(discount) ||
-      discount < 0 ||
-      discount > 99
+      !preserveLegacyPricing &&
+      (!Number.isSafeInteger(discount) || discount < 0 || discount > 99)
     ) {
       setFormError("درصد تخفیف باید عددی بین صفر تا ۹۹ باشد.");
       return;
@@ -902,8 +914,6 @@ export default function SupplierProductsPage() {
 
     const payload = {
       title,
-      basePrice,
-      discount,
       categoryId,
       categoryIds: [...new Set([String(categoryId), ...(form.categoryIds || []).map(String)])].filter(Boolean).map(Number),
       audience: form.audience || null,
@@ -915,7 +925,10 @@ export default function SupplierProductsPage() {
       variants: form.variants || { enabled: false, options: [], items: [] },
     };
 
-    const isEditing = Boolean(editingProductId);
+    if (!preserveLegacyPricing) {
+      payload.basePrice = basePrice;
+      payload.discount = discount;
+    }
 
     setSubmitting(true);
 
@@ -949,6 +962,7 @@ export default function SupplierProductsPage() {
       setShowForm(false);
       setFormError("");
       setEditingProductId(null);
+      setEditingProductHasLegacyPricing(false);
 
       setNotice(
         isEditing
@@ -1306,9 +1320,14 @@ export default function SupplierProductsPage() {
                   }))
                 }
                 placeholder="مثلاً ۱۵۰۰۰۰۰۰"
-                required
+                required={!editingProductHasLegacyPricing}
                 className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-accent)]"
               />
+              {editingProductHasLegacyPricing && (
+                <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
+                  این محصول با ساختار قیمت‌گذاری قدیمی ثبت شده است. برای حفظ قیمت فعلی، این فیلد را خالی بگذار؛ برای تغییر قیمت، قیمت پایه جدید را وارد کن.
+                </p>
+              )}
             </div>
 
             <div>
@@ -1322,6 +1341,7 @@ export default function SupplierProductsPage() {
                 max="99"
                 step="1"
                 value={form.discount}
+                disabled={editingProductHasLegacyPricing && form.basePrice.trim() === ""}
                 onChange={(event) =>
                   setForm((prev) => ({
                     ...prev,
@@ -1329,8 +1349,13 @@ export default function SupplierProductsPage() {
                   }))
                 }
                 placeholder="۰ تا ۹۹"
-                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-accent)]"
+                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-50"
               />
+              {editingProductHasLegacyPricing && form.basePrice.trim() === "" && (
+                <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
+                  برای تغییر تخفیف این محصول، ابتدا قیمت پایه جدید را وارد کن.
+                </p>
+              )}
             </div>
 
             <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-2)] p-3 sm:col-span-2">
