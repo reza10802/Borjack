@@ -149,13 +149,11 @@ async function getCategoryData(slug) {
   const categoryIds = collectBranchIds(category.id);
 
   // شمارش محصولات منتشرشده هر دسته
-  const productCounts = await prisma.product.groupBy({
+  const productCounts = await prisma.productCategory.groupBy({
     by: ["categoryId"],
     where: {
-      ...PUBLISHED_PRODUCT_WHERE,
-      categoryId: {
-        in: categoryIds,
-      },
+      categoryId: { in: categoryIds },
+      product: { is: PUBLISHED_PRODUCT_WHERE },
     },
     _count: {
       _all: true,
@@ -219,9 +217,10 @@ async function getProducts(categoryIds) {
   const products = await prisma.product.findMany({
     where: {
       ...PUBLISHED_PRODUCT_WHERE,
-      categoryId: {
-        in: categoryIds,
-      },
+      OR: [
+        { categoryId: { in: categoryIds } },
+        { categoryAssignments: { some: { categoryId: { in: categoryIds } } } },
+      ],
     },
     select: PUBLIC_CARD_SELECT,
     orderBy: {
