@@ -125,6 +125,11 @@ export async function GET(req) {
             title: true,
           },
         },
+        categoryAssignments: {
+          include: {
+            category: { select: { id: true, title: true, slug: true, parentId: true } },
+          },
+        },
         images: true,
         specs: true,
         variants: { orderBy: [{ isDefault: "desc" }, { id: "asc" }] },
