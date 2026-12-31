@@ -13,6 +13,13 @@ import {
   syncProductVariants,
   ProductVariantInputError,
 } from "@/lib/product-variants";
+import {
+  normalizeProductAudience,
+  normalizeProductCategoryIds,
+  validateProductCategoryIds,
+  syncProductCategoryAssignments,
+  ProductCategoryInputError,
+} from "@/lib/product-categories";
 
 function toInt(value, fallback, min, max) {
   const normalized = String(value ?? "").trim();
@@ -195,6 +202,8 @@ export async function POST(req) {
       basePrice,
       discount,
       categoryId,
+      categoryIds,
+      audience,
       image,
       gallery,
       description,
@@ -205,6 +214,11 @@ export async function POST(req) {
     const finalBasePrice = Number(basePrice);
     const finalDiscount = Number(discount ?? 0);
     const finalCategoryId = Number(categoryId);
+    const finalCategoryIds = normalizeProductCategoryIds(
+      categoryIds ?? [finalCategoryId],
+      finalCategoryId
+    );
+    const finalAudience = normalizeProductAudience(audience);
     const finalStock = Number(stock ?? 0);
 
     if (
@@ -302,6 +316,7 @@ export async function POST(req) {
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      await validateProductCategoryIds(tx, finalCategoryIds);
       const category = await tx.category.findUnique({
         where: { id: finalCategoryId },
         select: { id: true },
@@ -336,6 +351,7 @@ export async function POST(req) {
           discount: pricing.discount,
 
           categoryId: finalCategoryId,
+          audience: finalAudience,
           image: image.trim(),
           description: description.trim(),
           stock: finalStock,
@@ -364,6 +380,8 @@ export async function POST(req) {
           specs: true,
         },
       });
+
+      await syncProductCategoryAssignments(tx, product.id, finalCategoryIds);
 
       if (Object.hasOwn(body, "variants")) {
         const allowedAttributes = await getCategoryVariantAttributes(
@@ -454,7 +472,7 @@ export async function POST(req) {
       code: error?.code,
     });
 
-    if (error instanceof ProductVariantInputError) {
+    if (error instanceof ProductVariantInputError || error instanceof ProductCategoryInputError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
 
