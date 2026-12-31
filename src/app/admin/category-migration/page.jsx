@@ -42,6 +42,13 @@ function initialMappings(categories, allCategories) {
   }));
 }
 
+async function fetchCategoryMigrationData() {
+  const response = await fetch("/api/admin/category-migration", { cache: "no-store" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "فهرست دسته‌بندی‌ها دریافت نشد.");
+  return Array.isArray(data.categories) ? data.categories : [];
+}
+
 export default function AdminCategoryMigrationPage() {
   const { showToast, showConfirm } = useUI();
   const [categories, setCategories] = useState([]);
@@ -53,10 +60,7 @@ export default function AdminCategoryMigrationPage() {
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch("/api/admin/category-migration", { cache: "no-store" });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "فهرست دسته‌بندی‌ها دریافت نشد.");
-      const allCategories = Array.isArray(data.categories) ? data.categories : [];
+      const allCategories = await fetchCategoryMigrationData();
       const oldCategories = allCategories.filter((item) => item.isGenderBranch);
       setCategories(allCategories);
       setMappings(initialMappings(oldCategories, allCategories));
@@ -67,7 +71,27 @@ export default function AdminCategoryMigrationPage() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchCategoryMigrationData()
+      .then((allCategories) => {
+        if (cancelled) return;
+        const oldCategories = allCategories.filter((item) => item.isGenderBranch);
+        setCategories(allCategories);
+        setMappings(initialMappings(oldCategories, allCategories));
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e.message || "خطا در دریافت دسته‌بندی‌ها.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const sourceCategories = useMemo(
     () => categories.filter((item) => item.isGenderBranch),
