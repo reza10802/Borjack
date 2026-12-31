@@ -85,7 +85,7 @@ export async function GET(req) {
       while (current) {
         if (visited.has(current.id)) break;
         visited.add(current.id);
-        path.unshift({ id: current.id, title: current.title });
+        path.unshift({ id: current.id, title: current.title, isActive: current.isActive });
 
         const audience = getGenderAudience(current.title);
         if (audience) {
@@ -106,6 +106,7 @@ export async function GET(req) {
         isActive: category.isActive,
         path,
         pathLabel: path.map((item) => item.title).join(" / "),
+        isActivePath: path.every((item) => item.isActive),
         isGenderBranch,
         genderDefault,
         directProductCount: category._count.products,
@@ -207,9 +208,23 @@ export async function POST(req) {
 
       const sourceMap = new Map(sourceCategories.map((item) => [item.id, item]));
       const categoryMapRows = await tx.category.findMany({
-        select: { id: true, parentId: true },
+        select: { id: true, parentId: true, isActive: true },
       });
       const categoryMap = new Map(categoryMapRows.map((item) => [item.id, item]));
+      const hasActiveAncestorPath = (categoryId) => {
+        let current = categoryMap.get(categoryId);
+        const visited = new Set();
+        while (current) {
+          if (visited.has(current.id) || !current.isActive) return false;
+          visited.add(current.id);
+          current = current.parentId == null ? null : categoryMap.get(current.parentId);
+          if (current === undefined) return false;
+        }
+        return true;
+      };
+      if (normalized.some((item) => !hasActiveAncestorPath(item.targetCategoryId))) {
+        throw new Error("دسته مقصد یا یکی از والدهای آن غیرفعال است.");
+      }
 
       const productChanges = new Map();
       const assignmentMoves = [];
