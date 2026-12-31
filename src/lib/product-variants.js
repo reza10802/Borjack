@@ -293,7 +293,7 @@ export function normalizeVariantPayload(
         Number.isSafeInteger(previousPrice) &&
         previousPrice > 0 &&
         Number.isSafeInteger(previousOriginalPrice) &&
-        previousOriginalPrice >= previousPrice &&
+        previousOriginalPrice > 0 &&
         previousOriginalPrice <= MAX_DB_INT
       ) {
         if (discount !== previousDiscount) {
