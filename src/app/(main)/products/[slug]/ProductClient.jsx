@@ -521,6 +521,12 @@ export default function ProductPage({ product }) {
                                 </Link>
                             ))}
 
+                            {product.audience && (
+                                <span className="rounded-full bg-[var(--color-surface-2)] px-3 py-1 text-xs text-[var(--color-text-muted)]">
+                                    {{ MEN: "مردانه", WOMEN: "زنانه", SHARED: "مشترک" }[product.audience] || ""}
+                                </span>
+                            )}
+
                             {product.brand?.title && product.brand?.slug && (
                                 <Link
                                     href={`/brand/${product.brand.slug}`}
