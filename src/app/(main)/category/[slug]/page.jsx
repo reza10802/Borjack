@@ -3,7 +3,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import ProductCard from "@/components/ProductCard";
 
 import { prisma } from "@/lib/db";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 
 import { safeJsonLd } from "@/lib/json-ld";
 import {
@@ -53,7 +53,26 @@ async function getCategoryData(slug) {
     }),
   ]);
 
-  if (!category || !category.isActive) {
+  if (!category) {
+    const legacyRedirect = await prisma.categoryRedirect.findUnique({
+      where: { oldSlug: slug },
+      select: {
+        targetCategory: {
+          select: { slug: true },
+        },
+      },
+    });
+
+    if (legacyRedirect?.targetCategory?.slug) {
+      permanentRedirect(
+        `/category/${encodeURIComponent(legacyRedirect.targetCategory.slug)}`
+      );
+    }
+
+    return null;
+  }
+
+  if (!category.isActive) {
     return null;
   }
 
