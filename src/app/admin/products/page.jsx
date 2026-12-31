@@ -2613,7 +2613,7 @@ export default function AdminProductsPage() {
           {formError && (
             <p
               role="alert"
-              className="break-words rounded-xl bg-red-500/10 p-3 text-sm leading-6 text-red-500"
+              className="break-words rounded-xl bg-red-500/10 p-3 text-sm leading-6 text-red-500 dark:bg-red-500/15 dark:text-red-400"
             >
               {formError}
             </p>
@@ -2653,7 +2653,7 @@ export default function AdminProductsPage() {
       {listError && (
         <p
           role="alert"
-          className="break-words rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500"
+          className="break-words rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-400"
         >
           {listError}
         </p>
