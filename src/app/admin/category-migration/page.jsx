@@ -273,8 +273,8 @@ export default function AdminCategoryMigrationPage() {
         </>
       )}
 
-      {success && <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm leading-6 text-emerald-700">{success}</p>}
-      {error && <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm leading-6 text-red-600">{error}</p>}
+      {success && <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm leading-6 text-emerald-700 dark:text-emerald-400">{success}</p>}
+      {error && <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm leading-6 text-red-600 dark:text-red-400">{error}</p>}
 
       <div className="flex flex-wrap gap-3">
         <button
