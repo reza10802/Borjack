@@ -435,7 +435,7 @@ export default async function CategoryPage({ params }) {
 
         {/* محصولات */}
         {products.length === 0 ? (
-          <div className="card py-16 text-center text-zinc-500">
+          <div className="card py-16 text-center text-zinc-500 dark:text-zinc-400">
             محصولی در این دسته وجود ندارد.
           </div>
         ) : (
