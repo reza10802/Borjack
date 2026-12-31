@@ -14,6 +14,13 @@ const DEFAULT_TIERS = [
 
 const formatNumber = (value) => Number(value || 0).toLocaleString("fa-IR");
 
+async function fetchCommissionSettingsData() {
+  const response = await fetch("/api/admin/commission-settings", { cache: "no-store" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "تنظیمات کمیسیون دریافت نشد.");
+  return data;
+}
+
 export default function AdminCommissionSettingsPage() {
   const { showToast, showConfirm } = useUI();
   const [tiers, setTiers] = useState(DEFAULT_TIERS);
@@ -24,9 +31,7 @@ export default function AdminCommissionSettingsPage() {
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch("/api/admin/commission-settings", { cache: "no-store" });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "تنظیمات کمیسیون دریافت نشد.");
+      const data = await fetchCommissionSettingsData();
       setTiers(Array.isArray(data.tiers) && data.tiers.length ? data.tiers : DEFAULT_TIERS);
       setProductCount(Number(data.productCount || 0));
     } catch (e) {
@@ -36,7 +41,26 @@ export default function AdminCommissionSettingsPage() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchCommissionSettingsData()
+      .then((data) => {
+        if (cancelled) return;
+        setTiers(Array.isArray(data.tiers) && data.tiers.length ? data.tiers : DEFAULT_TIERS);
+        setProductCount(Number(data.productCount || 0));
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e.message || "خطا در دریافت تنظیمات.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const updateTier = (index, field, value) => {
     setTiers((current) => current.map((tier, i) => i === index ? { ...tier, [field]: value } : tier));
