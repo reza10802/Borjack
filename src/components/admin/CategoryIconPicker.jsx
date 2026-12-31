@@ -178,7 +178,7 @@ export default function CategoryIconPicker({
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
         setIsOpen(false);
-        updateQuery("");
+        setQuery("");
         setPage(1);
       }
     };
