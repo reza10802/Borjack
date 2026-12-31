@@ -134,7 +134,7 @@ export default function ProductCard({
         aria-label={`مشاهده محصول ${productTitle}`}
         className="block"
       >
-        <div className="relative aspect-square w-full shrink-0 overflow-hidden bg-transparent">
+        <div className="relative aspect-square w-full shrink-0 overflow-hidden bg-[var(--color-surface-2)]">
           {image ? (
             <Image
               src={image}
@@ -143,7 +143,7 @@ export default function ProductCard({
               sizes={imageSizes}
               loading={eager ? "eager" : "lazy"}
               fetchPriority={eager ? "high" : "auto"}
-              className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+              className="object-contain p-3 transition-opacity duration-300 sm:p-4"
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-sm text-[var(--color-text-muted)]">
