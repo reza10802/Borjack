@@ -222,7 +222,7 @@ export default function AdminDashboard() {
         };
     }, []);
 
-    // دریافت تأمین‌کنندگان فعال
+    // دریافت گیرنده‌های فعال تسک (ادمین‌ها و تأمین‌کنندگان)
     useEffect(() => {
         let ignore = false;
 
@@ -239,20 +239,21 @@ export default function AdminDashboard() {
                     setUsers(
                         (data.users || []).filter(
                             (item) =>
-                                item.role === "SUPPLIER" &&
-                                item.isActive === true
+                                ["ADMIN", "SUPPLIER"].includes(item.role) &&
+                                item.isActive === true &&
+                                item.id !== user.id
                         )
                     );
                 }
 
                 if (!res.ok && !ignore) {
                     console.error(
-                        "LOAD SUPPLIERS ERROR:",
+                        "LOAD TASK RECIPIENTS ERROR:",
                         data.error || res.status
                     );
                 }
             } catch (error) {
-                console.error("LOAD SUPPLIERS ERROR:", error);
+                console.error("LOAD TASK RECIPIENTS ERROR:", error);
 
                 if (!ignore) {
                     setUsers([]);
@@ -372,15 +373,16 @@ export default function AdminDashboard() {
             return;
         }
 
-        const selectedSupplier = users.find(
+        const selectedRecipient = users.find(
             (item) =>
                 item.id === newTask.toId &&
-                item.role === "SUPPLIER" &&
-                item.isActive === true
+                ["ADMIN", "SUPPLIER"].includes(item.role) &&
+                item.isActive === true &&
+                item.id !== user?.id
         );
 
-        if (!selectedSupplier) {
-            setTasksError("یک تأمین‌کننده فعال انتخاب کن.");
+        if (!selectedRecipient) {
+            setTasksError("یک ادمین یا تأمین‌کننده فعال دیگر انتخاب کن.");
             return;
         }
 
@@ -609,9 +611,9 @@ export default function AdminDashboard() {
         }
     };
 
-    const supplierOptions = users.map((item) => ({
+    const taskRecipientOptions = users.map((item) => ({
         value: item.id,
-        label: item.name || "تأمین‌کننده بدون نام",
+        label: `${item.name || "کاربر بدون نام"} — ${item.role === "ADMIN" ? "ادمین" : "تأمین‌کننده"}`,
     }));
 
     const priorityOptions = [
@@ -732,7 +734,7 @@ export default function AdminDashboard() {
                 {user?.role === "ADMIN" && showNewTask && (
                     <div className="card mb-5 flex flex-col gap-3 border border-[var(--color-border)] p-4">
                         <h3 className="text-sm font-bold">
-                            ایجاد وظیفه برای تأمین‌کننده
+                            ایجاد تسک برای اعضای تیم
                         </h3>
 
                         <input
@@ -791,13 +793,13 @@ export default function AdminDashboard() {
 
                             <div>
                                 <label className="mb-1.5 block text-xs text-[var(--color-text-muted)]">
-                                    تأمین‌کننده
+                                    گیرنده تسک
                                 </label>
 
                                 <Select
-                                    options={supplierOptions}
+                                    options={taskRecipientOptions}
                                     value={
-                                        supplierOptions.find(
+                                        taskRecipientOptions.find(
                                             (option) =>
                                                 option.value === newTask.toId
                                         ) || null
@@ -808,9 +810,9 @@ export default function AdminDashboard() {
                                             toId: option?.value || "",
                                         }))
                                     }
-                                    placeholder="انتخاب تأمین‌کننده فعال"
+                                    placeholder="انتخاب ادمین یا تأمین‌کننده"
                                     noOptionsMessage={() =>
-                                        "تأمین‌کننده فعالی پیدا نشد"
+                                        "گیرنده فعال دیگری پیدا نشد"
                                     }
                                     styles={selectStyles}
                                 />
