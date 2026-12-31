@@ -17,15 +17,15 @@ const FILTERS = [
 const REVIEW_STATES = {
   PENDING: {
     label: "در انتظار بررسی",
-    cls: "bg-amber-500/10 text-amber-600",
+    cls: "bg-amber-500/10 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300",
   },
   APPROVED: {
     label: "تأییدشده",
-    cls: "bg-emerald-500/10 text-emerald-600",
+    cls: "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
   },
   REJECTED: {
     label: "ردشده",
-    cls: "bg-red-500/10 text-red-600",
+    cls: "bg-red-500/10 text-red-600 dark:bg-red-500/15 dark:text-red-400",
   },
 };
 
@@ -76,20 +76,20 @@ function publicationState(product) {
   if (product.deletedAt) {
     return {
       label: "آرشیو",
-      cls: "bg-zinc-500/10 text-zinc-500",
+      cls: "bg-zinc-500/10 text-zinc-500 dark:bg-zinc-500/15 dark:text-zinc-400",
     };
   }
 
   if (!product.isPublished) {
     return {
       label: "منتشرنشده",
-      cls: "bg-amber-500/10 text-amber-600",
+      cls: "bg-amber-500/10 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300",
     };
   }
 
   return {
     label: "منتشرشده",
-    cls: "bg-emerald-500/10 text-emerald-600",
+    cls: "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
   };
 }
 
@@ -97,7 +97,7 @@ function reviewState(product) {
   return (
     REVIEW_STATES[product.reviewStatus] || {
       label: "نامشخص",
-      cls: "bg-zinc-500/10 text-zinc-500",
+      cls: "bg-zinc-500/10 text-zinc-500 dark:bg-zinc-500/15 dark:text-zinc-400",
     }
   );
 }
@@ -127,42 +127,42 @@ function ImageGuide() {
 
       <ul className="mt-3 space-y-3 text-sm leading-6 text-[var(--color-text)]">
         <li className="flex items-start gap-2">
-          <span className="mt-1 text-emerald-600">✓</span>
+          <span className="mt-1 text-emerald-600 dark:text-emerald-400">✓</span>
           <span>
             در محیطی روشن و با نور مناسب عکس بگیرید تا تصویر واضح و بدون سایه‌های شدید باشد.
           </span>
         </li>
 
         <li className="flex items-start gap-2">
-          <span className="mt-1 text-emerald-600">✓</span>
+          <span className="mt-1 text-emerald-600 dark:text-emerald-400">✓</span>
           <span>
             ترجیحاً از پس‌زمینه سفید یا ساده استفاده کنید.
           </span>
         </li>
 
         <li className="flex items-start gap-2">
-          <span className="mt-1 text-emerald-600">✓</span>
+          <span className="mt-1 text-emerald-600 dark:text-emerald-400">✓</span>
           <span>
             کل محصول باید در تصویر دیده شود و بخشی از آن از کادر خارج نباشد.
           </span>
         </li>
 
         <li className="flex items-start gap-2">
-          <span className="mt-1 text-emerald-600">✓</span>
+          <span className="mt-1 text-emerald-600 dark:text-emerald-400">✓</span>
           <span>
             از چند زاویه مختلف، جزئیات محصول و محتویات جعبه عکس بگیرید.
           </span>
         </li>
 
         <li className="flex items-start gap-2">
-          <span className="mt-1 text-emerald-600">✓</span>
+          <span className="mt-1 text-emerald-600 dark:text-emerald-400">✓</span>
           <span>
             از تصاویر واقعی، واضح و باکیفیت محصولی که عرضه می‌کنید استفاده کنید.
           </span>
         </li>
 
         <li className="flex items-start gap-2">
-          <span className="mt-1 text-red-500">×</span>
+          <span className="mt-1 text-red-500 dark:text-red-400">×</span>
           <span>
             از تصاویر تار، اسکرین‌شات، عکس‌های بی‌کیفیت و تصاویر دارای واترمارک یا نوشته تبلیغاتی استفاده نکنید.
           </span>
@@ -214,7 +214,7 @@ function ImageGuide() {
 
       <div className="mt-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3">
         <div className="flex items-start gap-2">
-          <span className="text-emerald-600">✦</span>
+          <span className="text-emerald-600 dark:text-emerald-400">✦</span>
 
           <p className="text-xs leading-6 text-[var(--color-text)]">
             نیازی به تغییر دستی اندازه عکس قبل از بارگذاری نیست.
@@ -1092,7 +1092,7 @@ export default function SupplierProductsPage() {
             {stockEditError && (
               <p
                 role="alert"
-                className="mt-3 rounded-lg bg-red-500/10 p-3 text-sm text-red-500"
+                className="mt-3 rounded-lg bg-red-500/10 p-3 text-sm text-red-500 dark:bg-red-500/15 dark:text-red-400"
               >
                 {stockEditError}
               </p>
@@ -1296,7 +1296,7 @@ export default function SupplierProductsPage() {
 
               {!categoriesLoading &&
                 categories.length === 0 && (
-                  <p className="mt-2 text-xs text-red-500">
+                  <p className="mt-2 text-xs text-red-500 dark:text-red-400">
                     دسته‌بندی‌ای برای انتخاب وجود ندارد. با مدیر
                     فروشگاه تماس بگیر.
                   </p>
@@ -1626,7 +1626,7 @@ export default function SupplierProductsPage() {
           {formError && (
             <p
               role="alert"
-              className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm leading-6 text-red-500"
+              className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm leading-6 text-red-500 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-400"
             >
               {formError}
             </p>
@@ -1739,7 +1739,7 @@ export default function SupplierProductsPage() {
       {error && (
         <p
           role="alert"
-          className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700"
+          className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400"
         >
           {error}
         </p>
