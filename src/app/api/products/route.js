@@ -214,9 +214,14 @@ export async function GET(req) {
     };
 
     if (category) {
-      where.category = {
-        title: category,
-      };
+      where.AND = [
+        {
+          OR: [
+            { category: { title: category } },
+            { categoryAssignments: { some: { category: { title: category } } } },
+          ],
+        },
+      ];
     }
 
     if (brand) {
@@ -283,6 +288,18 @@ export async function GET(req) {
             title: {
               contains: term,
               mode: "insensitive",
+            },
+          },
+        },
+        {
+          categoryAssignments: {
+            some: {
+              category: {
+                title: {
+                  contains: term,
+                  mode: "insensitive",
+                },
+              },
             },
           },
         },
