@@ -395,13 +395,13 @@ export default function ProductPage({ product }) {
                 />
                 <div className="mb-16 grid grid-cols-1 gap-14 lg:grid-cols-[1.1fr_0.9fr]">
                     <div className="flex flex-col gap-3">
-                        <div className="card relative aspect-square overflow-hidden">
+                        <div className="card relative aspect-square overflow-hidden bg-[var(--color-surface-2)]">
                             {!imageLoaded && (
                                 <div className="absolute inset-0 animate-pulse bg-[var(--color-surface-2)]" />
                             )}
                             <div
                                 onClick={() => setLightboxOpen(true)}
-                                className="absolute inset-0 cursor-zoom-in"
+                                className="absolute inset-0 cursor-zoom-in bg-[var(--color-surface-2)]"
                             >
                                 <SafeImage
                                     src={currentImageUrl}
@@ -413,7 +413,7 @@ export default function ProductPage({ product }) {
                                         setLoadedImageUrl(currentImageUrl);
                                     }}
                                     className={`
-                                        scale-[1.06] object-cover hover:scale-[1.1] transition-all duration-500
+                                        object-contain p-4 transition-opacity duration-500 sm:p-6
                                         ${imageLoaded ? "opacity-100" : "opacity-0"}
                                     `}
                                 />
@@ -484,7 +484,7 @@ export default function ProductPage({ product }) {
                                             fill
                                             sizes="80px"
                                             loading="eager"
-                                            className="object-cover"
+                                            className="object-contain p-1"
                                         />
                                     </button>
                                 ))}
@@ -494,10 +494,7 @@ export default function ProductPage({ product }) {
 
                     <div className="flex flex-col gap-4">
                         <div>
-                            <span className="rounded-full bg-[var(--color-surface-2)] px-3 py-1 text-xs text-[var(--color-accent)]">
-                                {product.category?.title}
-                            </span>
-                            <h1 className="mt-3 text-4xl font-bold leading-relaxed">
+                            <h1 className="text-4xl font-bold leading-relaxed">
                                 {product.title}
                             </h1>
 
@@ -576,7 +573,7 @@ export default function ProductPage({ product }) {
                             </div>
                         </div>
 
-                        <p className="text-base leading-9 muted">{product.description}</p>
+                        <p className="max-h-[28rem] overflow-y-auto whitespace-pre-wrap break-words text-base leading-9 muted">{product.description}</p>
                         {product.tags?.length > 0 && (
                             <div className="flex flex-wrap gap-2">
 
@@ -909,7 +906,7 @@ export default function ProductPage({ product }) {
                                             alt=""
                                             fill
                                             sizes="80px"
-                                            className="object-cover"
+                                            className="object-contain p-1"
                                         />
                                     </button>
                                 ))}
