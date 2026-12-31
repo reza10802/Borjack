@@ -52,12 +52,6 @@ const navItems = [
     roles: ["ADMIN"],
   },
   {
-    label: "کمیسیون برجک",
-    href: "/admin/commission-settings",
-    icon: "%",
-    roles: ["ADMIN"],
-  },
-  {
     label: "کاربران",
     href: "/admin/users",
     icon: "👥",
