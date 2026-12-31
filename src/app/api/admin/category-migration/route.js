@@ -208,9 +208,23 @@ export async function POST(req) {
 
       const sourceMap = new Map(sourceCategories.map((item) => [item.id, item]));
       const categoryMapRows = await tx.category.findMany({
-        select: { id: true, parentId: true, isActive: true },
+        select: { id: true, title: true, parentId: true, isActive: true },
       });
       const categoryMap = new Map(categoryMapRows.map((item) => [item.id, item]));
+      const belongsToGenderBranch = (categoryId) => {
+        let current = categoryMap.get(categoryId);
+        const visited = new Set();
+        while (current) {
+          if (visited.has(current.id)) return false;
+          visited.add(current.id);
+          if (getGenderAudience(current.title)) return true;
+          current = current.parentId == null ? null : categoryMap.get(current.parentId);
+        }
+        return false;
+      };
+      if (normalized.some((item) => !belongsToGenderBranch(item.sourceCategoryId))) {
+        throw new Error("فقط دسته‌های واقعاً متعلق به شاخه مردانه یا زنانه قابل انتقال و حذف هستند.");
+      }
       const hasActiveAncestorPath = (categoryId) => {
         let current = categoryMap.get(categoryId);
         const visited = new Set();
