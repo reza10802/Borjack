@@ -27,7 +27,12 @@ export function normalizeProductCategoryIds(value, primaryCategoryId) {
     throw new ProductCategoryInputError("حداکثر ۲۰ دسته‌بندی برای هر محصول مجاز است.");
   }
 
-  const ids = new Set([Number(primaryCategoryId)]);
+  const primaryId = Number(primaryCategoryId);
+  if (!Number.isSafeInteger(primaryId) || primaryId <= 0) {
+    throw new ProductCategoryInputError("دسته‌بندی اصلی محصول معتبر نیست.");
+  }
+
+  const ids = new Set([primaryId]);
   for (const raw of value) {
     const id = Number(raw);
     if (!Number.isSafeInteger(id) || id <= 0) {
