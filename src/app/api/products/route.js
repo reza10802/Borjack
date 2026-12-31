@@ -424,7 +424,7 @@ export async function GET(req) {
 
       return {
         ...publicProduct,
-        image: product.images?.[0]?.url || product.image,
+        image: product.image || product.images?.[0]?.url,
         availableStock,
         isWishlisted: user
           ? (wishlistItems?.length ?? 0) > 0
