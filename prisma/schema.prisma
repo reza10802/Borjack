@@ -44,6 +44,12 @@ enum ProductReviewStatus {
   REJECTED
 }
 
+enum ProductAudience {
+  MEN
+  WOMEN
+  SHARED
+}
+
 enum TransactionStatus {
   PENDING
   SUCCESS
@@ -273,6 +279,7 @@ model Category {
   updatedAt DateTime @updatedAt
 
   products Product[]
+  productCategories ProductCategory[]
 
   @@index([parentId, sortOrder])
   @@index([isActive, sortOrder])
@@ -307,6 +314,18 @@ model ProductTag {
   @@id([productId, tagId])
 }
 
+// Additional product categories; Product.categoryId remains the primary category.
+model ProductCategory {
+  productId Int
+  categoryId Int
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([productId, categoryId])
+  @@index([categoryId, productId])
+}
+
 model Product {
   id         Int    @id @default(autoincrement())
   title      String
@@ -323,6 +342,8 @@ model Product {
   commissionPercent Int?
 
   category Category @relation(fields: [categoryId], references: [id])
+  categoryAssignments ProductCategory[]
+  audience ProductAudience?
 
   image       String
   description String
