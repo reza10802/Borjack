@@ -479,6 +479,8 @@ export default function ProductVariantsEditor({
               </p>
             </div>
           )}
+        </>
+      )}
     </section>
   );
 }

@@ -343,7 +343,7 @@ export default async function Page({ params }) {
         }}
       />
 
-      <ProductClient product={product} />
+      <ProductClient key={product.id} product={product} />
     </>
   );
 }

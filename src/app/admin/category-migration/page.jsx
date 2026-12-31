@@ -52,8 +52,6 @@ export default function AdminCategoryMigrationPage() {
   const [success, setSuccess] = useState("");
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
     try {
       const response = await fetch("/api/admin/category-migration", { cache: "no-store" });
       const data = await response.json().catch(() => ({}));
@@ -134,6 +132,7 @@ export default function AdminCategoryMigrationPage() {
       const message = `انتقال ${Number(data.migratedProducts || 0).toLocaleString("fa-IR")} محصول و حذف ${Number(data.deletedCategories || 0).toLocaleString("fa-IR")} دسته انجام شد. آدرس‌های قدیمی نیز هدایت می‌شوند.`;
       setSuccess(message);
       showToast(data.message || message, { type: "success" });
+      setLoading(true);
       await load();
     } catch (e) {
       setError(e.message || "خطا در انتقال دسته‌بندی‌ها.");

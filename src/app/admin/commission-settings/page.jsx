@@ -23,8 +23,6 @@ export default function AdminCommissionSettingsPage() {
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
     try {
       const response = await fetch("/api/admin/commission-settings", { cache: "no-store" });
       const data = await response.json().catch(() => ({}));
@@ -172,7 +170,11 @@ export default function AdminCommissionSettingsPage() {
         <button type="button" onClick={handleSave} disabled={loading || saving} className="rounded-xl bg-[var(--color-accent)] px-5 py-3 text-sm font-bold text-white transition hover:bg-[var(--color-accent-hover)] disabled:opacity-50">
           {saving ? "در حال ذخیره و باز‌محاسبه..." : "ذخیره تنظیمات"}
         </button>
-        <button type="button" onClick={load} disabled={loading || saving} className="rounded-xl border border-[var(--color-border)] px-5 py-3 text-sm font-semibold text-[var(--color-text)] transition hover:border-[var(--color-accent)] disabled:opacity-50">
+        <button type="button" onClick={() => {
+            setLoading(true);
+            setError("");
+            void load();
+          }} disabled={loading || saving} className="rounded-xl border border-[var(--color-border)] px-5 py-3 text-sm font-semibold text-[var(--color-text)] transition hover:border-[var(--color-accent)] disabled:opacity-50">
           بارگذاری مجدد
         </button>
       </div>
