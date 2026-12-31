@@ -72,5 +72,9 @@ export default async function CategorySection() {
     icon: normalizeIconName(category.icon),
   }));
 
-  return <CategoryCarousel categories={carouselCategories} />;
+  return (
+    <div id="categories" aria-label="دسته‌بندی‌های محصولات">
+      <CategoryCarousel categories={carouselCategories} />
+    </div>
+  );
 }
