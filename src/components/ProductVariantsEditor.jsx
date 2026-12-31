@@ -5,6 +5,12 @@ import { useMemo, useState } from "react";
 const MAX_VARIANTS = 300;
 const MAX_VALUES_PER_OPTION = 40;
 const EMPTY_OPTIONS = [];
+const EMPTY_ITEMS = [];
+const EMPTY_VARIANT_STATE = {
+  enabled: false,
+  options: EMPTY_OPTIONS,
+  items: EMPTY_ITEMS,
+};
 
 function OptionValuesEditor({ values = [], onChange }) {
   const [draft, setDraft] = useState("");
@@ -147,10 +153,10 @@ export default function ProductVariantsEditor({
   defaultDiscount = "0",
   availableAttributes = [],
 }) {
-  const state = value || { enabled: false, options: [], items: [] };
+  const state = value || EMPTY_VARIANT_STATE;
   const enabled = state.enabled === true;
   const options = Array.isArray(state.options) ? state.options : EMPTY_OPTIONS;
-  const items = Array.isArray(state.items) ? state.items : [];
+  const items = Array.isArray(state.items) ? state.items : EMPTY_ITEMS;
   const [bulkStockValue, setBulkStockValue] = useState("");
   const normalizedAvailableAttributes = [...new Map(
     (Array.isArray(availableAttributes) ? availableAttributes : [])
