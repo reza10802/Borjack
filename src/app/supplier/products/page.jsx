@@ -34,6 +34,8 @@ const EMPTY_FORM = {
   basePrice: "",
   discount: "0",
   categoryId: "",
+  categoryIds: [],
+  audience: "",
   image: "",
   gallery: [],
   description: "",
@@ -459,11 +461,11 @@ export default function SupplierProductsPage() {
       return;
     }
 
+    const defaultCategoryId = categories[0]?.id ? String(categories[0].id) : "";
     setForm({
       ...EMPTY_FORM,
-      categoryId: categories[0]?.id
-        ? String(categories[0].id)
-        : "",
+      categoryId: defaultCategoryId,
+      categoryIds: defaultCategoryId ? [defaultCategoryId] : [],
     });
 
     setEditingProductId(null);
@@ -529,6 +531,10 @@ export default function SupplierProductsPage() {
         basePrice: String(product.basePrice ?? ""),
         discount: String(product.discount ?? 0),
         categoryId: String(product.categoryId ?? ""),
+        categoryIds: Array.isArray(product.categoryAssignments) && product.categoryAssignments.length
+          ? product.categoryAssignments.map((item) => String(item.categoryId ?? item.category?.id ?? "")).filter(Boolean)
+          : [String(product.categoryId ?? "")].filter(Boolean),
+        audience: product.audience || "",
         image: product.image || gallery[0] || "",
         gallery,
         description: product.description || "",
@@ -899,6 +905,8 @@ export default function SupplierProductsPage() {
       basePrice,
       discount,
       categoryId,
+      categoryIds: [...new Set([String(categoryId), ...(form.categoryIds || []).map(String)])].filter(Boolean).map(Number),
+      audience: form.audience || null,
       image: mainImage,
       gallery,
       description,
@@ -1195,6 +1203,7 @@ export default function SupplierProductsPage() {
                   setForm((prev) => ({
                     ...prev,
                     categoryId: event.target.value,
+                    categoryIds: [...new Set([...(prev.categoryIds || []).map(String), event.target.value].filter(Boolean))],
                   }))
                 }
                 disabled={categoriesLoading}
@@ -1216,6 +1225,47 @@ export default function SupplierProductsPage() {
                   </option>
                 ))}
               </select>
+
+              <div className="mt-4">
+                <label className="mb-2 block text-sm font-medium">دسته‌بندی‌های دیگر</label>
+                <select
+                  multiple
+                  size={5}
+                  value={(form.categoryIds || []).map(String).filter((id) => id !== String(form.categoryId))}
+                  onChange={(event) => {
+                    const selectedIds = Array.from(event.target.selectedOptions).map((option) => option.value);
+                    setForm((prev) => ({
+                      ...prev,
+                      categoryIds: [...new Set([String(prev.categoryId), ...selectedIds].filter(Boolean))],
+                    }));
+                  }}
+                  disabled={categoriesLoading}
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)] disabled:opacity-50"
+                >
+                  {categories.map((category) => (
+                    <option key={category.id} value={String(category.id)}>
+                      {category.title}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
+                  محصول در دستهٔ اصلی و تمام دسته‌های انتخاب‌شده نمایش داده می‌شود.
+                </p>
+              </div>
+
+              <div className="mt-4">
+                <label className="mb-2 block text-sm font-medium">مناسب برای</label>
+                <select
+                  value={form.audience || ""}
+                  onChange={(event) => setForm((prev) => ({ ...prev, audience: event.target.value }))}
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)]"
+                >
+                  <option value="">تعیین نشده / کاربرد عمومی</option>
+                  <option value="MEN">مردانه</option>
+                  <option value="WOMEN">زنانه</option>
+                  <option value="SHARED">مشترک</option>
+                </select>
+              </div>
 
               {!categoriesLoading &&
                 categories.length === 0 && (
