@@ -79,6 +79,13 @@ enum AdminOrderSmsStatus {
   UNKNOWN
 }
 
+model CommissionSettings {
+  // A single row (id = 1) stores the globally configured commission tiers.
+  id        Int      @id @default(1)
+  tiers     Json
+  updatedAt DateTime @updatedAt
+}
+
 model Coupon {
   id   Int        @id @default(autoincrement())
   code String     @unique
@@ -137,6 +144,7 @@ enum LogAction {
   CREATE_TASK
   UPDATE_TASK
   DELETE_TASK
+  UPDATE_COMMISSION_SETTINGS
 }
 
 enum Priority {
