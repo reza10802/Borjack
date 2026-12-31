@@ -619,7 +619,7 @@ export default function Header() {
                                                         <ArrowLeft className="h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition group-hover:-translate-x-1 group-hover:text-[var(--color-accent)]" />
                                                     </Link>
 
-                                                    <div className="mt-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
+                                                    <div className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
                                                         <CategoryTreeLinks
                                                             categories={category.children}
                                                             onNavigate={closeNavigation}
