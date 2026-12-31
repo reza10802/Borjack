@@ -199,6 +199,20 @@ export async function GET(req, { params }) {
           },
         },
 
+        categoryAssignments: {
+          include: {
+            category: {
+              select: {
+                id: true,
+                title: true,
+                slug: true,
+                parentId: true,
+                isActive: true,
+              },
+            },
+          },
+        },
+
         brand: {
           select: {
             id: true,
