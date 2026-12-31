@@ -13,6 +13,13 @@ import {
   syncProductVariants,
   ProductVariantInputError,
 } from "@/lib/product-variants";
+import {
+  normalizeProductAudience,
+  resolveProductCategoryIds,
+  validateProductCategoryIds,
+  syncProductCategoryAssignments,
+  ProductCategoryInputError,
+} from "@/lib/product-categories";
 
 const notFound = () =>
   NextResponse.json({ error: "محصول پیدا نشد" }, { status: 404 });
@@ -273,6 +280,7 @@ export async function PATCH(req, { params }) {
         discount: pricing.discount,
 
         categoryId: finalCategoryId,
+        ...(has(body, "audience") ? { audience: normalizeProductAudience(body.audience) } : {}),
         image: image.trim(),
         description: description.trim(),
 
@@ -372,6 +380,7 @@ export async function PATCH(req, { params }) {
         };
       }
 
+      let resolvedCategoryIds = null;
       if (isFullEdit) {
         const category = await tx.category.findUnique({
           where: {
@@ -383,6 +392,14 @@ export async function PATCH(req, { params }) {
         if (!category) {
           return { type: "CATEGORY_NOT_FOUND" };
         }
+
+        resolvedCategoryIds = await resolveProductCategoryIds(
+          tx,
+          id,
+          body.categoryIds,
+          updateData.categoryId
+        );
+        await validateProductCategoryIds(tx, resolvedCategoryIds);
 
         // اگر محصول قبلاً منتشر بوده، پس از تأیید مجدد منتشر شود.
         // اگر قبلاً برای بررسی رد شده، پرچم قبلی حفظ می‌شود.
@@ -396,6 +413,10 @@ export async function PATCH(req, { params }) {
         data: updateData,
         select: PRODUCT_DETAIL_SELECT,
       });
+
+      if (isFullEdit) {
+        await syncProductCategoryAssignments(tx, id, resolvedCategoryIds);
+      }
 
       if (has(body, "variants")) {
         const allowedAttributes = await getCategoryVariantAttributes(
@@ -522,7 +543,7 @@ export async function PATCH(req, { params }) {
       code: error?.code,
     });
 
-    if (error instanceof ProductVariantInputError) {
+    if (error instanceof ProductVariantInputError || error instanceof ProductCategoryInputError) {
       return badRequest(error.message, error.status);
     }
 
