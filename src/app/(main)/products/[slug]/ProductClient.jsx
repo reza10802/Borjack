@@ -709,7 +709,7 @@ export default function ProductPage({ product }) {
                                         quantity > MAX_QUANTITY_PER_ITEM
                                         ? "cursor-not-allowed border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-text-muted)]"
                                         : added
-                                            ? "bg-green-500 text-white"
+                                            ? "bg-green-700 text-white dark:bg-green-600"
                                             : "btn-primary text-white"
                                         }`}
                                 >
@@ -734,13 +734,13 @@ export default function ProductPage({ product }) {
                             </p>
 
                             {quantity > safeAvailableStock && safeAvailableStock > 0 && (
-                                <p className="text-sm text-amber-600">
+                                <p className="text-sm text-amber-600 dark:text-amber-400">
                                     تعداد انتخاب‌شده بیشتر از موجودی قابل خرید است. لطفاً تعداد را کاهش دهید.
                                 </p>
                             )}
 
                             {cartError && (
-                                <p className="text-sm text-red-500">
+                                <p className="text-sm text-red-500 dark:text-red-400">
                                     {cartError}
                                 </p>
                             )}
@@ -779,7 +779,7 @@ export default function ProductPage({ product }) {
                                     />
 
                                     {reviewError && (
-                                        <p className="mb-2 text-sm text-red-500">{reviewError}</p>
+                                        <p className="mb-2 text-sm text-red-500 dark:text-red-400">{reviewError}</p>
                                     )}
 
                                     <button
