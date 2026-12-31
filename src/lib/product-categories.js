@@ -53,6 +53,19 @@ export async function validateProductCategoryIds(tx, categoryIds) {
   }
 }
 
+export async function resolveProductCategoryIds(tx, productId, requestedIds, primaryCategoryId) {
+  let ids = requestedIds;
+  if (ids === undefined) {
+    const current = await tx.productCategory.findMany({
+      where: { productId },
+      select: { categoryId: true },
+    });
+    ids = current.map((item) => item.categoryId);
+  }
+  return normalizeProductCategoryIds(ids, primaryCategoryId) ??
+    normalizeProductCategoryIds([primaryCategoryId], primaryCategoryId);
+}
+
 export async function syncProductCategoryAssignments(tx, productId, categoryIds) {
   if (!Array.isArray(categoryIds) || categoryIds.length === 0) {
     throw new ProductCategoryInputError("حداقل یک دسته‌بندی برای محصول لازم است.");
