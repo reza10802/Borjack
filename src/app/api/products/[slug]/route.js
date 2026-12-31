@@ -484,6 +484,15 @@ export async function GET(req, { params }) {
         ? product.category
         : { ...product.category, slug: null },
 
+      categoryAssignments: (product.categoryAssignments || []).map((assignment) => (
+        getCategoryPath(assignment.categoryId, categoryMap, true)
+          ? assignment
+          : {
+              ...assignment,
+              category: { ...assignment.category, slug: null },
+            }
+      )),
+
       image:
         product.images?.[0]?.url ||
         product.image,
