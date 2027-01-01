@@ -66,7 +66,7 @@ export async function GET(req) {
 }
 
 // POST /api/admin/tasks
-// ایجاد تسک و اختصاص آن به تأمین‌کننده
+// ایجاد تسک و اختصاص آن به یکی از اعضای فعال تیم
 export async function POST(req) {
   const check = await requireAdmin();
   if (check.error) return check.error;
@@ -91,12 +91,14 @@ export async function POST(req) {
       dueAt,
     } = validation.data;
 
-    // فقط تأمین‌کننده فعال می‌تواند گیرنده تسک باشد.
-    const supplier = await prisma.user.findFirst({
+    // تسک می‌تواند به یک ادمین دیگر یا تأمین‌کننده فعال اختصاص داده شود.
+    // ارسال تسک به خودِ ایجادکننده مجاز نیست.
+    const recipient = await prisma.user.findFirst({
       where: {
         id: toId,
-        role: "SUPPLIER",
+        role: { in: ["ADMIN", "SUPPLIER"] },
         isActive: true,
+        NOT: { id: check.user.id },
       },
       select: {
         id: true,
@@ -105,10 +107,10 @@ export async function POST(req) {
       },
     });
 
-    if (!supplier) {
+    if (!recipient) {
       return NextResponse.json(
         {
-          error: "تأمین‌کننده فعال موردنظر پیدا نشد",
+          error: "گیرنده باید ادمین یا تأمین‌کننده فعال دیگری باشد",
         },
         { status: 404 }
       );
@@ -120,7 +122,7 @@ export async function POST(req) {
       priority,
       dueAt,
       fromId: check.user.id,
-      toId: supplier.id,
+      toId: recipient.id,
     });
 
     await logAction({
@@ -128,7 +130,7 @@ export async function POST(req) {
       action: "CREATE_TASK",
       entityType: "Task",
       entityId: task.id,
-      description: `تسک «${task.title}» برای تأمین‌کننده «${supplier.name}» ایجاد شد`,
+      description: `تسک «${task.title}» برای ${recipient.role === "ADMIN" ? "ادمین" : "تأمین‌کننده"} «${recipient.name}» ایجاد شد`,
       newValue: {
         title: task.title,
         description: task.description,

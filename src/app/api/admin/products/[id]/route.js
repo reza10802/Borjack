@@ -22,6 +22,13 @@ import {
   syncProductVariants,
   ProductVariantInputError,
 } from "@/lib/product-variants";
+import {
+  normalizeProductAudience,
+  resolveProductCategoryIds,
+  validateProductCategoryIds,
+  syncProductCategoryAssignments,
+  ProductCategoryInputError,
+} from "@/lib/product-categories";
 
 const MAX_PRODUCT_STOCK = 1_000_000;
 
@@ -411,6 +418,8 @@ export async function PATCH(req, { params }) {
       "discount",
       "stock",
       "variants",
+      "categoryIds",
+      "audience",
     ];
 
     const unknownKeys = Object.keys(body).filter(
@@ -465,6 +474,7 @@ export async function PATCH(req, { params }) {
 
     let finalBasePrice;
     let finalDiscount;
+    let finalCategoryId = null;
 
     if (has("basePrice")) {
       finalBasePrice = body.basePrice;
@@ -522,7 +532,7 @@ export async function PATCH(req, { params }) {
         specs,
       } = body;
 
-      const finalCategoryId = Number(categoryId);
+      finalCategoryId = Number(categoryId);
 
       if (
         typeof title !== "string" ||
@@ -583,6 +593,10 @@ export async function PATCH(req, { params }) {
         },
       };
 
+      if (has("audience")) {
+        updateData.audience = normalizeProductAudience(body.audience);
+      }
+
       updateData.images = {
         deleteMany: {},
         create: gallery.map((url) => ({
@@ -601,6 +615,7 @@ export async function PATCH(req, { params }) {
     // ---------------------------------------------------------
 
     const result = await prisma.$transaction(async (tx) => {
+      let resolvedCategoryIds = null;
       // قفل ردیف محصول برای جلوگیری از تداخل تغییر موجودی
       // با عملیات هم‌زمانی که همین ردیف را قفل می‌کنند.
       await tx.$queryRaw`
@@ -630,6 +645,16 @@ export async function PATCH(req, { params }) {
 
       if (!oldProduct) {
         return { type: "NOT_FOUND" };
+      }
+
+      if (isFullEdit) {
+        resolvedCategoryIds = await resolveProductCategoryIds(
+          tx,
+          productId,
+          body.categoryIds,
+          finalCategoryId
+        );
+        await validateProductCategoryIds(tx, resolvedCategoryIds);
       }
 
       if (oldProduct.deletedAt) {
@@ -741,6 +766,10 @@ export async function PATCH(req, { params }) {
         },
       });
 
+      if (isFullEdit) {
+        await syncProductCategoryAssignments(tx, productId, resolvedCategoryIds);
+      }
+
       if (has("variants")) {
         const allowedAttributes = await getCategoryVariantAttributes(
           tx,
@@ -750,7 +779,7 @@ export async function PATCH(req, { params }) {
           body.variants,
           product,
           allowedAttributes,
-          commissionPercentOverride
+          commissionPercentOverride,
         );
         await syncProductVariants(tx, productId, normalizedVariants);
         product = await tx.product.findUnique({
@@ -897,7 +926,7 @@ export async function PATCH(req, { params }) {
       code: error?.code,
     });
 
-    if (error instanceof ProductVariantInputError) {
+    if (error instanceof ProductVariantInputError || error instanceof ProductCategoryInputError) {
       return errorResponse(error.message, error.status);
     }
 

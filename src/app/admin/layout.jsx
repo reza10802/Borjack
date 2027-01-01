@@ -120,7 +120,7 @@ export default function AdminLayout({ children }) {
   return (
     <div
       dir="rtl"
-      className="min-h-screen overflow-x-hidden bg-[var(--background-app)] text-[var(--color-text)] transition-colors duration-300"
+      className="min-h-screen overflow-x-hidden bg-[var(--color-bg)] text-[var(--color-text)] transition-colors duration-300"
     >
       {/* ==================== HEADER ==================== */}
       <header className="sticky top-0 z-40 h-16 border-b border-[var(--color-border)] bg-[var(--color-surface)]/95 shadow-sm backdrop-blur">
@@ -136,7 +136,7 @@ export default function AdminLayout({ children }) {
               aria-label="باز کردن منو"
               aria-expanded={mobileMenuOpen}
               aria-controls="admin-mobile-navigation"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] text-lg text-[var(--color-text)] transition hover:bg-[var(--background-app)] lg:hidden"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] text-lg text-[var(--color-text)] transition hover:bg-[var(--color-bg)] lg:hidden"
             >
               ☰
             </button>
@@ -144,14 +144,14 @@ export default function AdminLayout({ children }) {
             {/* Back to store */}
             <Link
               href="/"
-              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-text)] transition hover:border-[var(--color-accent)] hover:bg-[var(--background-app)] hover:text-[var(--color-accent)] sm:px-4 sm:text-sm"
+              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-medium text-[var(--color-text)] transition hover:border-[var(--color-accent)] hover:bg-[var(--color-bg)] hover:text-[var(--color-accent)] sm:px-4 sm:text-sm"
               aria-label="برگشت به فروشگاه"
             >
               <Store size={16} />
               <span>برگشت به فروشگاه</span>
             </Link>
 
-            <span className="hidden text-zinc-300 sm:inline">
+            <span className="hidden text-[var(--color-border)] sm:inline">
               |
             </span>
 
@@ -208,7 +208,7 @@ export default function AdminLayout({ children }) {
                   className={`flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-200 ${
                     isActive
                       ? "btn-primary"
-                      : "text-[var(--color-text)] hover:bg-[var(--background-app)]"
+                      : "text-[var(--color-text)] hover:bg-[var(--color-bg)]"
                   }`}
                 >
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center text-base">
@@ -254,7 +254,7 @@ export default function AdminLayout({ children }) {
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="بستن منو"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-text)] transition hover:bg-[var(--background-app)]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-text)] transition hover:bg-[var(--color-bg)]"
             >
               <XIcon size={18} />
             </button>
@@ -274,7 +274,7 @@ export default function AdminLayout({ children }) {
                   className={`flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-200 ${
                     isActive
                       ? "btn-primary"
-                      : "text-[var(--color-text)] hover:bg-[var(--background-app)]"
+                      : "text-[var(--color-text)] hover:bg-[var(--color-bg)]"
                   }`}
                 >
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center text-base">
@@ -303,7 +303,7 @@ export default function AdminLayout({ children }) {
         </aside>
 
         {/* Main */}
-        <main className="min-w-0 flex-1 overflow-x-hidden bg-[var(--background-app)] p-3 transition-colors duration-300 sm:p-5 lg:p-6">
+        <main className="min-w-0 flex-1 overflow-x-hidden bg-[var(--color-bg)] p-3 transition-colors duration-300 sm:p-5 lg:p-6">
           <div className="min-w-0">
             {children}
           </div>

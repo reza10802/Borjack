@@ -9,7 +9,8 @@ export default function OrdersTable({
   updating,
   setConfirmOpen,
   setSelectedOrder,
-  setNextStatus
+  setNextStatus,
+  onFulfillmentUpdated,
 }) {
   return (
     <div className="card overflow-hidden">
@@ -62,6 +63,7 @@ export default function OrdersTable({
                 setConfirmOpen={setConfirmOpen}
                 setSelectedOrder={setSelectedOrder}
                 setNextStatus={setNextStatus}
+                onFulfillmentUpdated={onFulfillmentUpdated}
               />
             ))}
           </tbody>

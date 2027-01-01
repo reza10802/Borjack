@@ -37,9 +37,11 @@ export async function GET() {
         },
       }),
 
-      prisma.product.groupBy({
+      prisma.productCategory.groupBy({
         by: ["categoryId"],
-        where: PUBLISHED_PRODUCT_WHERE,
+        where: {
+          product: { is: PUBLISHED_PRODUCT_WHERE },
+        },
         _count: {
           _all: true,
         },

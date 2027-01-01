@@ -138,11 +138,22 @@ function getProductFinancialSnapshot(product) {
       );
     }
 
+    const hasStoredCommissionPercent =
+      product.commissionPercent !== null &&
+      product.commissionPercent !== undefined;
+    const storedCommissionPercent = Number(product.commissionPercent);
+    const effectiveCommissionPercent =
+      hasStoredCommissionPercent &&
+      Number.isSafeInteger(storedCommissionPercent) &&
+      storedCommissionPercent >= 0 &&
+      storedCommissionPercent <= 100
+        ? storedCommissionPercent
+        : product.supplier?.commissionPercentOverride ?? null;
+
     pricing = calculateProductPricing({
       basePrice,
       discount: Number(product.discount ?? 0),
-      commissionPercentOverride:
-        product.supplier?.commissionPercentOverride ?? null,
+      commissionPercentOverride: effectiveCommissionPercent,
     });
 
     if (

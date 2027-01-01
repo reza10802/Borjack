@@ -1,5 +1,5 @@
 
-import { memo } from "react";
+import { memo, useState } from "react";
 import {
     ORDER_STATUS_LABELS,
     ORDER_STATUS_COLORS,
@@ -186,81 +186,271 @@ function SupplierFinancialDetails({ item, quantity }) {
     );
 }
 
-function InvoiceFulfillments({ order }) {
-    if (
-        !order.requiresPrintedInvoice ||
-        order.paymentStatus !== "PAID"
-    ) {
-        return null;
-    }
+function AdminOrderFulfillments({ order, onUpdated }) {
+    const fulfillments = Array.isArray(order.fulfillments) ? order.fulfillments : [];
+    const [drafts, setDrafts] = useState({});
+    const [savingId, setSavingId] = useState(null);
+    const [feedback, setFeedback] = useState({});
 
-    const fulfillments = Array.isArray(order.fulfillments)
-        ? order.fulfillments
-        : [];
+    if (fulfillments.length === 0) return null;
+
+    const getDraft = (fulfillment) =>
+        drafts[fulfillment.id] || {
+            status: fulfillment.status,
+            trackingCode: fulfillment.trackingCode || "",
+            reason: "",
+            issueNote: fulfillment.issueNote || "",
+        };
+
+    const updateDraft = (fulfillment, patch) => {
+        setDrafts((previous) => ({
+            ...previous,
+            [fulfillment.id]: {
+                ...(previous[fulfillment.id] || {
+                    status: fulfillment.status,
+                    trackingCode: fulfillment.trackingCode || "",
+                    reason: "",
+                    issueNote: fulfillment.issueNote || "",
+                }),
+                ...patch,
+            },
+        }));
+        setFeedback((previous) => ({ ...previous, [fulfillment.id]: null }));
+    };
+
+    const saveFulfillment = async (fulfillment) => {
+        if (savingId) return;
+
+        const draft = getDraft(fulfillment);
+        const reason = draft.reason.trim();
+        const trackingCode = draft.trackingCode.trim();
+        const previousTrackingCode = fulfillment.trackingCode || "";
+        const statusChanged = draft.status !== fulfillment.status;
+        const trackingChanged = trackingCode !== previousTrackingCode;
+        const issueNoteChanged =
+            draft.status === "ISSUE" &&
+            draft.issueNote.trim() !== (fulfillment.issueNote || "").trim();
+
+        const showError = (message) => {
+            setFeedback((previous) => ({
+                ...previous,
+                [fulfillment.id]: { type: "error", message },
+            }));
+        };
+
+        if (order.paymentStatus !== "PAID") {
+            showError("فقط مرسوله‌های سفارش پرداخت‌شده قابل ویرایش هستند.");
+            return;
+        }
+        if (!reason) {
+            showError("برای تغییر مدیریتی، ثبت دلیل الزامی است.");
+            return;
+        }
+        if (!statusChanged && !trackingChanged && !issueNoteChanged) {
+            showError("وضعیت، کد رهگیری یا توضیح مشکل را تغییر بده.");
+            return;
+        }
+        if (draft.status === "SHIPPED" && !trackingCode) {
+            showError("برای وضعیت ارسال‌شده، کد رهگیری الزامی است.");
+            return;
+        }
+        if (trackingChanged && !trackingCode) {
+            showError("کد رهگیری خالی قابل ثبت نیست.");
+            return;
+        }
+        if (
+            draft.status === "ISSUE" &&
+            (statusChanged || issueNoteChanged) &&
+            !draft.issueNote.trim()
+        ) {
+            showError("برای ثبت وضعیت دارای مشکل، توضیح مشکل الزامی است.");
+            return;
+        }
+
+        const payload = { reason };
+        if (statusChanged) payload.status = draft.status;
+        if (trackingChanged) payload.trackingCode = trackingCode;
+        if (draft.status === "ISSUE" && (statusChanged || issueNoteChanged)) {
+            payload.issueNote = draft.issueNote.trim();
+        }
+
+        setSavingId(fulfillment.id);
+        setFeedback((previous) => ({ ...previous, [fulfillment.id]: null }));
+
+        try {
+            const response = await fetch(
+                `/api/admin/fulfillments/${encodeURIComponent(fulfillment.id)}`,
+                {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                }
+            );
+            const data = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                showError(data.error || "تغییر مرسوله ثبت نشد.");
+                return;
+            }
+
+            setDrafts((previous) => {
+                const next = { ...previous };
+                delete next[fulfillment.id];
+                return next;
+            });
+            setFeedback((previous) => ({
+                ...previous,
+                [fulfillment.id]: {
+                    type: "success",
+                    message: "تغییرات مرسوله ثبت شد.",
+                },
+            }));
+            await onUpdated?.();
+        } catch (error) {
+            console.error("ADMIN FULFILLMENT UPDATE ERROR:", error);
+            showError("خطا در ارتباط با سرور؛ تغییر مرسوله ثبت نشد.");
+        } finally {
+            setSavingId(null);
+        }
+    };
 
     return (
         <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h3 className="font-bold">
-                        فاکتورهای چاپی سفارش
-                    </h3>
-
-                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                        مشتری درخواست فاکتور چاپی داده است.
-                        هر مرسوله فاکتور اختصاصی خودش را دارد.
+                    <h3 className="font-bold">مرسوله‌های سفارش</h3>
+                    <p className="mt-1 text-xs leading-6 text-[var(--color-text-muted)]">
+                        وضعیت کلی سفارش به‌صورت خودکار از وضعیت تمام مرسوله‌ها محاسبه می‌شود.
+                        تغییرات مدیریتی مرسوله نیازمند ثبت دلیل است.
                     </p>
                 </div>
-
                 <span className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                    پرداخت تأیید شده
+                    {order.paymentStatus === "PAID" ? "پرداخت تأیید شده" : "در انتظار پرداخت"}
                 </span>
             </div>
 
-            {fulfillments.length === 0 ? (
-                <p className="text-sm muted">
-                    برای این سفارش مرسوله‌ای ثبت نشده است.
-                </p>
-            ) : (
-                <div className="space-y-2">
-                    {fulfillments.map((fulfillment, index) => (
-                        <div
-                            key={fulfillment.id}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] p-3"
-                        >
-                            <div className="min-w-0">
-                                <div className="font-medium text-sm">
-                                    مرسوله{" "}
-                                    {(index + 1).toLocaleString("fa-IR")}
-                                    {" — "}
-                                    {fulfillment.supplier?.name ||
-                                        "فروشگاه برجک"}
-                                </div>
+            <div className="space-y-3">
+                {fulfillments.map((fulfillment, index) => {
+                    const draft = getDraft(fulfillment);
+                    const message = feedback[fulfillment.id];
+                    const disabled = order.paymentStatus !== "PAID" || savingId !== null;
 
-                                <div className="mt-1 text-xs muted">
-                                    {
-                                        FULFILLMENT_STATUS_LABELS[
-                                            fulfillment.status
-                                        ] || fulfillment.status
-                                    }
+                    return (
+                        <div key={fulfillment.id} className="rounded-xl border border-[var(--color-border)] p-3 sm:p-4">
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <div className="min-w-0">
+                                    <div className="font-medium text-sm">
+                                        مرسوله {(index + 1).toLocaleString("fa-IR")} — {fulfillment.supplier?.name || "فروشگاه برجک"}
+                                    </div>
+                                    <div className="mt-1 text-xs muted">
+                                        وضعیت فعلی: {FULFILLMENT_STATUS_LABELS[fulfillment.status] || fulfillment.status}
+                                    </div>
+                                    {fulfillment.trackingCode && (
+                                        <div className="mt-1 text-xs muted" dir="ltr">{fulfillment.trackingCode}</div>
+                                    )}
+                                </div>
+                                {order.requiresPrintedInvoice && order.paymentStatus === "PAID" && (
+                                    <a
+                                        href={`/fulfillments/${encodeURIComponent(fulfillment.id)}/invoice`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className={THEME_BUTTON_CLASS}
+                                    >
+                                        <span aria-hidden="true">▤</span>
+                                        مشاهده و چاپ فاکتور
+                                    </a>
+                                )}
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div>
+                                    <label className="mb-1.5 block text-xs font-medium text-[var(--color-text-muted)]">
+                                        وضعیت مرسوله
+                                    </label>
+                                    <select
+                                        value={draft.status}
+                                        disabled={disabled}
+                                        onChange={(event) => updateDraft(fulfillment, { status: event.target.value })}
+                                        className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] disabled:cursor-not-allowed disabled:opacity-60"
+                                    >
+                                        {Object.entries(FULFILLMENT_STATUS_LABELS).map(([value, label]) => (
+                                            <option key={value} value={value}>{label}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="mb-1.5 block text-xs font-medium text-[var(--color-text-muted)]">
+                                        کد رهگیری
+                                    </label>
+                                    <input
+                                        type="text"
+                                        dir="ltr"
+                                        value={draft.trackingCode}
+                                        disabled={disabled}
+                                        onChange={(event) => updateDraft(fulfillment, { trackingCode: event.target.value })}
+                                        maxLength={100}
+                                        placeholder="کد رهگیری مرسوله"
+                                        className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-left text-sm text-[var(--color-text)] disabled:cursor-not-allowed disabled:opacity-60"
+                                    />
+                                </div>
+                                {draft.status === "ISSUE" && (
+                                    <div className="sm:col-span-2">
+                                        <label className="mb-1.5 block text-xs font-medium text-[var(--color-text-muted)]">
+                                            توضیح مشکل مرسوله
+                                        </label>
+                                        <textarea
+                                            value={draft.issueNote}
+                                            disabled={disabled}
+                                            onChange={(event) => updateDraft(fulfillment, { issueNote: event.target.value })}
+                                            maxLength={1000}
+                                            rows={2}
+                                            placeholder="مشکل این مرسوله را توضیح بده"
+                                            className="w-full resize-y rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] disabled:cursor-not-allowed disabled:opacity-60"
+                                        />
+                                    </div>
+                                )}
+                                <div className="sm:col-span-2">
+                                    <label className="mb-1.5 block text-xs font-medium text-[var(--color-text-muted)]">
+                                        دلیل تغییر مدیریتی (اجباری)
+                                    </label>
+                                    <textarea
+                                        value={draft.reason}
+                                        disabled={disabled}
+                                        onChange={(event) => updateDraft(fulfillment, { reason: event.target.value })}
+                                        maxLength={500}
+                                        rows={2}
+                                        placeholder="مثلاً اصلاح کد رهگیری طبق رسید شرکت حمل"
+                                        className="w-full resize-y rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)] disabled:cursor-not-allowed disabled:opacity-60"
+                                    />
                                 </div>
                             </div>
 
-                            <a
-                                href={`/fulfillments/${encodeURIComponent(
-                                    fulfillment.id
-                                )}/invoice`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className={THEME_BUTTON_CLASS}
-                            >
-                                <span aria-hidden="true">▤</span>
-                                مشاهده و چاپ
-                            </a>
+                            {message && (
+                                <p
+                                    role={message.type === "error" ? "alert" : "status"}
+                                    className={`mt-3 rounded-lg px-3 py-2 text-xs leading-5 ${
+                                        message.type === "error"
+                                            ? "bg-red-500/10 text-red-600 dark:text-red-400"
+                                            : "bg-green-500/10 text-green-700 dark:text-green-400"
+                                    }`}
+                                >
+                                    {message.message}
+                                </p>
+                            )}
+                            <div className="mt-3 flex justify-end">
+                                <button
+                                    type="button"
+                                    onClick={() => saveFulfillment(fulfillment)}
+                                    disabled={disabled}
+                                    className={`${THEME_BUTTON_CLASS} disabled:cursor-not-allowed disabled:opacity-50`}
+                                >
+                                    {savingId === fulfillment.id ? "در حال ثبت..." : "ثبت تغییرات مرسوله"}
+                                </button>
+                            </div>
                         </div>
-                    ))}
-                </div>
-            )}
+                    );
+                })}
+            </div>
         </section>
     );
 }
@@ -273,6 +463,7 @@ function OrderRow({
     setConfirmOpen,
     setSelectedOrder,
     setNextStatus,
+    onFulfillmentUpdated,
 }) {
     return (
         <>
@@ -306,6 +497,15 @@ function OrderRow({
                         <span className="px-3 py-1 rounded-xl text-xs font-medium bg-yellow-100 text-yellow-700 dark:bg-yellow-500/15 dark:text-yellow-400">
                             در انتظار پرداخت
                         </span>
+                    ) : Array.isArray(order.fulfillments) && order.fulfillments.length > 0 ? (
+                        <div className="flex flex-col items-start gap-1">
+                            <span className={`rounded-xl px-3 py-2 text-xs font-medium ${ORDER_STATUS_COLORS[order.status] ?? "bg-[var(--color-surface)] text-[var(--color-text)]"}`}>
+                                {ORDER_STATUS_LABELS[order.status] || order.status}
+                            </span>
+                            <span className="text-[10px] leading-4 text-[var(--color-text-muted)]">
+                                وضعیت از مرسوله‌ها مدیریت می‌شود
+                            </span>
+                        </div>
                     ) : (
                         <select
                             value={order.status}
@@ -421,7 +621,10 @@ function OrderRow({
                                 </div>
                             )}
 
-                            <InvoiceFulfillments order={order} />
+                            <AdminOrderFulfillments
+                                order={order}
+                                onUpdated={onFulfillmentUpdated}
+                            />
                         </div>
                     </td>
                 </tr>

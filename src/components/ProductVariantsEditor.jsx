@@ -4,6 +4,13 @@ import { useMemo, useState } from "react";
 
 const MAX_VARIANTS = 300;
 const MAX_VALUES_PER_OPTION = 40;
+const EMPTY_OPTIONS = [];
+const EMPTY_ITEMS = [];
+const EMPTY_VARIANT_STATE = {
+  enabled: false,
+  options: EMPTY_OPTIONS,
+  items: EMPTY_ITEMS,
+};
 
 function OptionValuesEditor({ values = [], onChange }) {
   const [draft, setDraft] = useState("");
@@ -146,10 +153,11 @@ export default function ProductVariantsEditor({
   defaultDiscount = "0",
   availableAttributes = [],
 }) {
-  const state = value || { enabled: false, options: [], items: [] };
+  const state = value || EMPTY_VARIANT_STATE;
   const enabled = state.enabled === true;
-  const options = Array.isArray(state.options) ? state.options : [];
-  const items = Array.isArray(state.items) ? state.items : [];
+  const options = Array.isArray(state.options) ? state.options : EMPTY_OPTIONS;
+  const items = Array.isArray(state.items) ? state.items : EMPTY_ITEMS;
+  const [bulkStockValue, setBulkStockValue] = useState("");
   const normalizedAvailableAttributes = [...new Map(
     (Array.isArray(availableAttributes) ? availableAttributes : [])
       .map((name) => [String(name || "").trim().toLocaleLowerCase("fa"), String(name || "").trim()])
@@ -203,6 +211,34 @@ export default function ProductVariantsEditor({
           ? { ...item, [field]: fieldValue }
           : item
       ),
+    });
+  };
+
+  const activeStockTotal = items.reduce(
+    (sum, item) => sum + (item.isActive === false ? 0 : Math.max(0, Number(item.stock) || 0)),
+    0
+  );
+
+  const applyBulkStock = () => {
+    const nextStock = Number(bulkStockValue);
+    if (!Number.isSafeInteger(nextStock) || nextStock < 0 || nextStock > 1_000_000) return;
+    onChange({
+      ...state,
+      items: items.map((item) =>
+        item.isActive === false ? item : { ...item, stock: String(nextStock) }
+      ),
+    });
+  };
+
+  const applyDefaultPricing = () => {
+    if (!Number.isSafeInteger(Number(defaultBasePrice)) || Number(defaultBasePrice) <= 0) return;
+    onChange({
+      ...state,
+      items: items.map((item) => ({
+        ...item,
+        basePrice: String(defaultBasePrice),
+        discount: String(defaultDiscount ?? 0),
+      })),
     });
   };
 
@@ -307,7 +343,7 @@ export default function ProductVariantsEditor({
 
           {unsupportedOptions.length > 0 && (
             <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-6 text-amber-700 dark:text-amber-300">
-              ویژگی {unsupportedOptions.map((item) => "«" + item.name + "»").join("، ")} در تنظیمات فعلی این دسته مجاز نیست؛ تنظیم دسته‌بندی را اصلاح یا ویژگی را حذف کن.
+              ویژگی {unsupportedOptions.map((item) => "«" + item.name + "»").join("، ")} در تنظیمات فعلی دسته فعال نیست. ترکیب‌های ذخیره‌شدهٔ قبلی همچنان قابل ویرایش‌اند؛ برای ساخت ترکیب جدید با این ویژگی، ابتدا آن را در تنظیمات دسته مجاز کن.
             </p>
           )}
 
@@ -321,46 +357,133 @@ export default function ProductVariantsEditor({
 
           {items.length > 0 && (
             <div className="space-y-3">
-              <div>
-                <h4 className="text-sm font-bold">قیمت و موجودی هر ترکیب</h4>
-                <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                  قیمت پایه و موجودی هر ترکیب جداگانه محاسبه و کنترل می‌شود.
-                </p>
-              </div>
-              {items.map((item, index) => (
-                <div key={combinationKey(item.options)} className="rounded-xl border border-[var(--color-border)] p-3">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <label className="inline-flex items-center gap-2 text-xs">
-                      <input type="checkbox" checked={item.isActive !== false} onChange={(event) => updateVariant(index, "isActive", event.target.checked)} className="h-4 w-4 accent-[var(--color-accent)]" />
-                      قابل خرید
-                    </label>
-                    <p className="text-sm font-semibold">
-                      {Object.entries(item.options || {}).map(([name, val]) => `${name}: ${val}`).join(" / ")}
-                    </p>
-                    <span className="text-xs text-[var(--color-text-muted)]">
-                      تنوع {index + 1}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <label className="text-xs">
-                      <span className="mb-1 block text-[var(--color-text-muted)]">قیمت پایه (تومان)</span>
-                      <input type="number" min="1" value={item.basePrice} onChange={(event) => updateVariant(index, "basePrice", event.target.value)} className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-2 text-sm" />
-                    </label>
-                    <label className="text-xs">
-                      <span className="mb-1 block text-[var(--color-text-muted)]">تخفیف (%)</span>
-                      <input type="number" min="0" max="99" value={item.discount} onChange={(event) => updateVariant(index, "discount", event.target.value)} className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-2 text-sm" />
-                    </label>
-                    <label className="text-xs">
-                      <span className="mb-1 block text-[var(--color-text-muted)]">موجودی</span>
-                      <input type="number" min="0" value={item.stock} onChange={(event) => updateVariant(index, "stock", event.target.value)} className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-2 text-sm" />
-                    </label>
-                    <label className="text-xs">
-                      <span className="mb-1 block text-[var(--color-text-muted)]">کد SKU (اختیاری)</span>
-                      <input value={item.sku || ""} onChange={(event) => updateVariant(index, "sku", event.target.value)} maxLength={80} className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-2 text-sm" dir="ltr" />
-                    </label>
-                  </div>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h4 className="text-sm font-bold">قیمت و موجودی هر ترکیب</h4>
+                  <p className="mt-1 text-xs leading-6 text-[var(--color-text-muted)]">
+                    قیمت و تخفیف ترکیب‌های جدید از محصول اصلی کپی می‌شود. موجودی هر ترکیب جداست و از صفر شروع می‌شود؛ تعداد واقعی هر ترکیب را وارد کن.
+                  </p>
                 </div>
-              ))}
+                <div className="rounded-lg bg-[var(--color-surface-2)] px-3 py-2 text-xs">
+                  <span className="text-[var(--color-text-muted)]">مجموع موجودی فعال: </span>
+                  <strong className="tabular-nums">{activeStockTotal.toLocaleString("fa-IR")}</strong>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-end gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-2)] p-3">
+                <label className="min-w-[150px] flex-1 text-xs">
+                  <span className="mb-1 block text-[var(--color-text-muted)]">ثبت موجودی یکسان برای همه ترکیب‌های فعال</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="1000000"
+                    value={bulkStockValue}
+                    onChange={(event) => setBulkStockValue(event.target.value)}
+                    placeholder="مثلاً ۵"
+                    className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={applyBulkStock}
+                  disabled={bulkStockValue === "" || !Number.isSafeInteger(Number(bulkStockValue)) || Number(bulkStockValue) < 0 || Number(bulkStockValue) > 1_000_000}
+                  className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold hover:border-[var(--color-accent)] disabled:opacity-40"
+                >
+                  اعمال موجودی گروهی
+                </button>
+                <button
+                  type="button"
+                  onClick={applyDefaultPricing}
+                  disabled={!Number.isSafeInteger(Number(defaultBasePrice)) || Number(defaultBasePrice) <= 0}
+                  className="rounded-lg bg-[var(--color-accent)] px-3 py-2 text-xs font-semibold text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-40"
+                >
+                  کپی قیمت و تخفیف محصول اصلی
+                </button>
+              </div>
+
+              <div className="max-h-[34rem] overflow-auto rounded-xl border border-[var(--color-border)]">
+                <table className="w-full min-w-[940px] border-collapse text-right text-xs">
+                  <thead className="sticky top-0 z-10 bg-[var(--color-surface-2)] text-[var(--color-text-muted)] shadow-sm">
+                    <tr>
+                      <th className="px-3 py-3 text-center font-semibold">فعال</th>
+                      <th className="px-3 py-3 font-semibold">ترکیب</th>
+                      <th className="px-3 py-3 font-semibold">قیمت پایه (تومان)</th>
+                      <th className="px-3 py-3 font-semibold">تخفیف (%)</th>
+                      <th className="px-3 py-3 font-semibold">موجودی</th>
+                      <th className="px-3 py-3 font-semibold">SKU (اختیاری)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((item, index) => (
+                      <tr key={combinationKey(item.options)} className="border-t border-[var(--color-border)] align-middle">
+                        <td className="px-3 py-2 text-center">
+                          <input
+                            type="checkbox"
+                            checked={item.isActive !== false}
+                            onChange={(event) => updateVariant(index, "isActive", event.target.checked)}
+                            aria-label={`فعال‌بودن ترکیب شماره ${index + 1}`}
+                            className="h-4 w-4 accent-[var(--color-accent)]"
+                          />
+                        </td>
+                        <td className="max-w-[260px] px-3 py-2">
+                          <div className="font-semibold text-[var(--color-text)]">
+                            {Object.entries(item.options || {}).map(([name, val]) => `${name}: ${val}`).join(" / ")}
+                          </div>
+                          <div className="mt-1 text-[10px] text-[var(--color-text-muted)]">
+                            ترکیب {index + 1}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="number"
+                            min="1"
+                            value={item.basePrice}
+                            onChange={(event) => updateVariant(index, "basePrice", event.target.value)}
+                            aria-label={`قیمت پایه ترکیب شماره ${index + 1}`}
+                            className="w-40 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-2 text-sm"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="number"
+                            min="0"
+                            max="99"
+                            value={item.discount}
+                            onChange={(event) => updateVariant(index, "discount", event.target.value)}
+                            aria-label={`تخفیف ترکیب شماره ${index + 1}`}
+                            className="w-24 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-2 text-sm"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="number"
+                            min="0"
+                            max="1000000"
+                            value={item.stock}
+                            onChange={(event) => updateVariant(index, "stock", event.target.value)}
+                            aria-label={`موجودی ترکیب شماره ${index + 1}`}
+                            className="w-24 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-2 text-sm"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            value={item.sku || ""}
+                            onChange={(event) => updateVariant(index, "sku", event.target.value)}
+                            maxLength={80}
+                            aria-label={`کد داخلی SKU ترکیب شماره ${index + 1}`}
+                            placeholder="اختیاری"
+                            className="w-36 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-2 text-sm"
+                            dir="ltr"
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-[11px] leading-5 text-[var(--color-text-muted)]">
+                SKU یک شناسه داخلی برای انبارداری و پیگیری هر ترکیب است و به مشتری نمایش داده نمی‌شود. مجموع موجودی ترکیب‌های فعال، موجودی کل محصول را تشکیل می‌دهد.
+              </p>
             </div>
           )}
         </>

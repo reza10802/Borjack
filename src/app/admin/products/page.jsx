@@ -31,6 +31,8 @@ const emptyForm = {
   basePrice: "",
   discount: "0",
   categoryId: "",
+  categoryIds: [],
+  audience: "",
   image: "",
   gallery: [],
   description: "",
@@ -504,7 +506,7 @@ function ProductImageGuide() {
             key={index}
             className="flex min-w-0 items-start gap-2"
           >
-            <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
+            <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-green-600 dark:text-green-400" />
             <p className="text-xs leading-6 text-[var(--color-text-muted)]">
               {tip}
             </p>
@@ -1499,6 +1501,8 @@ export default function AdminProductsPage() {
     const payload = {
       title: form.title.trim(),
       categoryId: Number(form.categoryId),
+      categoryIds: [...new Set([String(form.categoryId), ...(form.categoryIds || []).map(String)])].filter(Boolean).map(Number),
+      audience: form.audience || null,
       image: mainImage,
       gallery: additionalGallery,
       description: form.description.trim(),
@@ -1752,6 +1756,10 @@ export default function AdminProductsPage() {
         product.categoryId ??
         product.category?.id ??
         "",
+      categoryIds: Array.isArray(product.categoryAssignments) && product.categoryAssignments.length
+        ? product.categoryAssignments.map((item) => String(item.categoryId ?? item.category?.id ?? "")).filter(Boolean)
+        : [String(product.categoryId ?? product.category?.id ?? "")].filter(Boolean),
+      audience: product.audience || "",
       image: mainImage,
       gallery,
       description: product.description || "",
@@ -1885,7 +1893,7 @@ export default function AdminProductsPage() {
 
           <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             {/* عنوان */}
-            <div className="min-w-0">
+            <div className="min-w-0 sm:col-span-2">
               <label className="mb-2 block text-sm font-medium">
                 عنوان محصول
               </label>
@@ -1905,75 +1913,145 @@ export default function AdminProductsPage() {
             </div>
 
             {/* دسته‌بندی */}
-            <div className="min-w-0">
-              <label className="mb-2 block text-sm font-medium">
-                دسته‌بندی
-              </label>
+            <div className="min-w-0 grid gap-4 sm:col-span-2 sm:grid-cols-2 sm:items-start">
+              {/* دسته اصلی و مخاطب */}
+              <div className="min-w-0 space-y-4">
+                <div className="min-w-0">
+                  <label className="mb-2 block text-sm font-medium">
+                    دسته‌بندی اصلی
+                  </label>
 
-              <Select
-                styles={selectStyles}
-                options={categoryOptions}
-                value={
-                  categoryOptions.find(
-                    (item) =>
-                      String(item.value) ===
-                      String(form.categoryId)
-                  ) || null
-                }
-                onChange={(selected) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    categoryId: selected?.value ?? "",
-                  }))
-                }
-                filterOption={(option, inputValue) => {
-                  const query = normalizeCategorySearch(inputValue);
+                  <Select
+                    styles={selectStyles}
+                    options={categoryOptions}
+                    value={
+                      categoryOptions.find(
+                        (item) =>
+                          String(item.value) ===
+                          String(form.categoryId)
+                      ) || null
+                    }
+                    onChange={(selected) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        categoryId: selected?.value ?? "",
+                        categoryIds: [...new Set([
+                          ...(prev.categoryIds || []).map(String),
+                          ...(selected?.value != null ? [String(selected.value)] : []),
+                        ])],
+                      }))
+                    }
+                    filterOption={(option, inputValue) => {
+                      const query = normalizeCategorySearch(inputValue);
 
-                  if (!query) return true;
+                      if (!query) return true;
 
-                  return normalizeCategorySearch(
-                    option.data.searchText || option.data.title
-                  ).includes(query);
-                }}
-                formatOptionLabel={(option) => (
-                  <div
-                    className="flex min-w-0 items-center gap-2"
-                    style={{ paddingRight: `${option.depth * 14}px` }}
-                  >
-                    {option.depth > 0 && (
-                      <span
-                        aria-hidden="true"
-                        className="shrink-0 text-[var(--color-text-muted)]"
+                      return normalizeCategorySearch(
+                        option.data.searchText || option.data.title
+                      ).includes(query);
+                    }}
+                    formatOptionLabel={(option) => (
+                      <div
+                        className="flex min-w-0 items-center gap-2"
+                        style={{ paddingRight: `${option.depth * 14}px` }}
                       >
-                        └
-                      </span>
+                        {option.depth > 0 && (
+                          <span
+                            aria-hidden="true"
+                            className="shrink-0 text-[var(--color-text-muted)]"
+                          >
+                            └
+                          </span>
+                        )}
+
+                        <span className="min-w-0 truncate">
+                          {option.title}
+                        </span>
+
+                        {option.isDisabled && (
+                          <span className="mr-auto shrink-0 text-[10px] text-[var(--color-text-muted)]">
+                            غیرفعال
+                          </span>
+                        )}
+                      </div>
                     )}
+                    placeholder="انتخاب دسته‌بندی"
+                    noOptionsMessage={() => "دسته‌بندی‌ای یافت نشد"}
+                    isSearchable
+                    isClearable
+                    isOptionDisabled={(option) => option.isDisabled}
+                    className="min-w-0 text-sm"
+                    classNamePrefix="react-select"
+                  />
+                  <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
+                    دسته‌بندی اصلی محصول را انتخاب کن. زیر‌دسته‌ها با تورفتگی مشخص شده‌اند.
+                  </p>
+                </div>
 
-                    <span className="min-w-0 truncate">
-                      {option.title}
-                    </span>
+                <div className="min-w-0">
+                  <label className="mb-2 block text-sm font-medium">
+                    مناسب برای
+                  </label>
+                  <select
+                    value={form.audience || ""}
+                    onChange={(event) => setForm((prev) => ({ ...prev, audience: event.target.value }))}
+                    className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)]"
+                  >
+                    <option value="">تعیین نشده / کاربرد عمومی</option>
+                    <option value="MEN">مردانه</option>
+                    <option value="WOMEN">زنانه</option>
+                    <option value="SHARED">مشترک</option>
+                  </select>
+                </div>
+              </div>
 
-                    {option.isDisabled && (
-                      <span className="mr-auto shrink-0 text-[10px] text-[var(--color-text-muted)]">
-                        غیرفعال
-                      </span>
-                    )}
-                  </div>
-                )}
-                placeholder="انتخاب دسته‌بندی"
-                noOptionsMessage={() =>
-                  "دسته‌بندی‌ای یافت نشد"
-                }
-                isSearchable
-                isClearable
-                isOptionDisabled={(option) => option.isDisabled}
-                className="min-w-0 text-sm"
-                classNamePrefix="react-select"
-              />
-
-              <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
-                زیر‌دسته‌ها با تورفتگی از دسته اصلی مشخص شده‌اند. می‌توانی نام دسته یا نام والد آن را جست‌وجو کنی. دسته‌های غیرفعال قابل انتخاب نیستند.
-              </p>
+              {/* دسته‌بندی‌های اضافی */}
+              <div className="min-w-0">
+                <label className="mb-2 block text-sm font-medium">
+                  دسته‌بندی‌های دیگر
+                </label>
+                <div className="max-h-56 space-y-1 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-2">
+                  {categoryOptions
+                    .filter((option) => !option.isDisabled && String(option.value) !== String(form.categoryId))
+                    .map((option) => {
+                      const optionId = String(option.value);
+                      const checked = (form.categoryIds || []).map(String).includes(optionId);
+                      return (
+                        <label
+                          key={option.value}
+                          className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm transition hover:bg-[var(--color-surface-2)]"
+                          style={{ paddingRight: `${8 + (option.depth || 0) * 14}px` }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(event) => setForm((prev) => {
+                              const selected = new Set(
+                                (prev.categoryIds || []).map(String).filter((id) => id !== String(prev.categoryId))
+                              );
+                              if (event.target.checked) selected.add(optionId);
+                              else selected.delete(optionId);
+                              return {
+                                ...prev,
+                                categoryIds: [...new Set([String(prev.categoryId), ...selected].filter(Boolean))],
+                              };
+                            })}
+                            className="h-4 w-4 accent-[var(--color-accent)]"
+                          />
+                          <span>{option.title}</span>
+                        </label>
+                      );
+                    })}
+                  {categoryOptions.filter((option) => !option.isDisabled && String(option.value) !== String(form.categoryId)).length === 0 && (
+                    <p className="px-2 py-3 text-xs text-[var(--color-text-muted)]">
+                      دستهٔ دیگری برای انتخاب وجود ندارد.
+                    </p>
+                  )}
+                </div>
+                <p className="mt-2 text-xs leading-5 text-[var(--color-text-muted)]">
+                  محصول علاوه بر دستهٔ اصلی، در دسته‌های انتخاب‌شده نیز نمایش داده می‌شود.
+                </p>
+              </div>
             </div>
 
             {/* مالک محصول */}
@@ -2205,7 +2283,7 @@ export default function AdminProductsPage() {
                   </p>
                 </div>
               ) : pricingPreviewError ? (
-                <p className="rounded-xl bg-red-500/10 p-3 text-sm leading-6 text-red-500">
+                <p className="rounded-xl bg-red-500/10 p-3 text-sm leading-6 text-red-500 dark:text-red-400">
                   {pricingPreviewError}
                 </p>
               ) : (
@@ -2302,7 +2380,7 @@ export default function AdminProductsPage() {
               </div>
 
               {formStockValid && formStockValue < formReservedStock && (
-                <p className="mt-3 rounded-xl bg-red-500/10 p-3 text-xs leading-6 text-red-500">
+                <p className="mt-3 rounded-xl bg-red-500/10 p-3 text-xs leading-6 text-red-500 dark:text-red-400">
                   موجودی کل نمی‌تواند کمتر از تعداد رزروشده باشد.
                 </p>
               )}
@@ -2445,7 +2523,7 @@ export default function AdminProductsPage() {
                   description: event.target.value,
                 }))
               }
-              className="w-full min-w-0 resize-y rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-3 text-sm leading-7 text-[var(--color-text)] outline-none focus:border-[var(--color-accent)] sm:px-4"
+              className="w-full min-w-0 resize-y max-h-80 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-3 text-sm leading-7 text-[var(--color-text)] outline-none focus:border-[var(--color-accent)] sm:px-4"
             />
           </div>
 
@@ -2544,7 +2622,7 @@ export default function AdminProductsPage() {
           {formError && (
             <p
               role="alert"
-              className="break-words rounded-xl bg-red-500/10 p-3 text-sm leading-6 text-red-500"
+              className="break-words rounded-xl bg-red-500/10 p-3 text-sm leading-6 text-red-500 dark:bg-red-500/15 dark:text-red-400"
             >
               {formError}
             </p>
@@ -2584,7 +2662,7 @@ export default function AdminProductsPage() {
       {listError && (
         <p
           role="alert"
-          className="break-words rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500"
+          className="break-words rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-400"
         >
           {listError}
         </p>
@@ -2712,12 +2790,12 @@ export default function AdminProductsPage() {
                     <strong>{stockValue.toLocaleString("fa-IR")}</strong>
                   </span>
 
-                  <span className="rounded-lg bg-blue-500/10 px-2.5 py-1.5 text-xs text-blue-600">
+                  <span className="rounded-lg bg-blue-500/10 px-2.5 py-1.5 text-xs text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
                     رزروشده:{" "}
                     {reservedStock.toLocaleString("fa-IR")}
                   </span>
 
-                  <span className="rounded-lg bg-green-500/10 px-2.5 py-1.5 text-xs text-green-600">
+                  <span className="rounded-lg bg-green-500/10 px-2.5 py-1.5 text-xs text-green-600 dark:bg-green-500/15 dark:text-green-400">
                     قابل خرید:{" "}
                     {availableStock.toLocaleString("fa-IR")}
                   </span>
@@ -2728,10 +2806,10 @@ export default function AdminProductsPage() {
                   <span
                     className={`rounded-lg px-2.5 py-1.5 text-xs ${
                       product.reviewStatus === "APPROVED"
-                        ? "bg-green-500/10 text-green-600"
+                        ? "bg-green-500/10 text-green-600 dark:bg-green-500/15 dark:text-green-400"
                         : product.reviewStatus === "REJECTED"
-                          ? "bg-red-500/10 text-red-600"
-                          : "bg-amber-500/10 text-amber-600"
+                          ? "bg-red-500/10 text-red-600 dark:bg-red-500/15 dark:text-red-400"
+                          : "bg-amber-500/10 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300"
                     }`}
                   >
                     {reviewStatus}
@@ -2740,8 +2818,8 @@ export default function AdminProductsPage() {
                   <span
                     className={`rounded-lg px-2.5 py-1.5 text-xs ${
                       product.isPublished
-                        ? "bg-green-500/10 text-green-600"
-                        : "bg-orange-500/10 text-orange-600"
+                        ? "bg-green-500/10 text-green-600 dark:bg-green-500/15 dark:text-green-400"
+                        : "bg-orange-500/10 text-orange-600 dark:bg-orange-500/15 dark:text-orange-300"
                     }`}
                   >
                     {product.isPublished

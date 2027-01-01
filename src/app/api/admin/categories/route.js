@@ -660,6 +660,7 @@ export async function DELETE(req) {
         _count: {
           select: {
             products: true,
+            productCategories: true,
             children: true,
           },
         },
@@ -673,7 +674,7 @@ export async function DELETE(req) {
       );
     }
 
-    if (category._count.products > 0) {
+    if (category._count.products > 0 || category._count.productCategories > 0) {
       return NextResponse.json(
         {
           error: "این دسته‌بندی دارای محصول است. ابتدا محصولات آن را به دسته دیگری منتقل کنید.",

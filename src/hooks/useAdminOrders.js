@@ -154,6 +154,12 @@ export default function useAdminOrders() {
     setSearchState(value);
   };
 
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    await load();
+  }, [load]);
+
   const updateStatus = async (orderId, status) => {
     setUpdating(orderId);
     setError("");
@@ -209,5 +215,6 @@ export default function useAdminOrders() {
 
     updating,
     updateStatus,
+    refresh,
   };
 }

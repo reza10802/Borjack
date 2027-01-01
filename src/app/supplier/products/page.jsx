@@ -17,15 +17,15 @@ const FILTERS = [
 const REVIEW_STATES = {
   PENDING: {
     label: "در انتظار بررسی",
-    cls: "bg-amber-500/10 text-amber-600",
+    cls: "bg-amber-500/10 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300",
   },
   APPROVED: {
     label: "تأییدشده",
-    cls: "bg-emerald-500/10 text-emerald-600",
+    cls: "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
   },
   REJECTED: {
     label: "ردشده",
-    cls: "bg-red-500/10 text-red-600",
+    cls: "bg-red-500/10 text-red-600 dark:bg-red-500/15 dark:text-red-400",
   },
 };
 
@@ -34,6 +34,8 @@ const EMPTY_FORM = {
   basePrice: "",
   discount: "0",
   categoryId: "",
+  categoryIds: [],
+  audience: "",
   image: "",
   gallery: [],
   description: "",
@@ -74,20 +76,20 @@ function publicationState(product) {
   if (product.deletedAt) {
     return {
       label: "آرشیو",
-      cls: "bg-zinc-500/10 text-zinc-500",
+      cls: "bg-zinc-500/10 text-zinc-500 dark:bg-zinc-500/15 dark:text-zinc-400",
     };
   }
 
   if (!product.isPublished) {
     return {
       label: "منتشرنشده",
-      cls: "bg-amber-500/10 text-amber-600",
+      cls: "bg-amber-500/10 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300",
     };
   }
 
   return {
     label: "منتشرشده",
-    cls: "bg-emerald-500/10 text-emerald-600",
+    cls: "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
   };
 }
 
@@ -95,7 +97,7 @@ function reviewState(product) {
   return (
     REVIEW_STATES[product.reviewStatus] || {
       label: "نامشخص",
-      cls: "bg-zinc-500/10 text-zinc-500",
+      cls: "bg-zinc-500/10 text-zinc-500 dark:bg-zinc-500/15 dark:text-zinc-400",
     }
   );
 }
@@ -125,42 +127,42 @@ function ImageGuide() {
 
       <ul className="mt-3 space-y-3 text-sm leading-6 text-[var(--color-text)]">
         <li className="flex items-start gap-2">
-          <span className="mt-1 text-emerald-600">✓</span>
+          <span className="mt-1 text-emerald-600 dark:text-emerald-400">✓</span>
           <span>
             در محیطی روشن و با نور مناسب عکس بگیرید تا تصویر واضح و بدون سایه‌های شدید باشد.
           </span>
         </li>
 
         <li className="flex items-start gap-2">
-          <span className="mt-1 text-emerald-600">✓</span>
+          <span className="mt-1 text-emerald-600 dark:text-emerald-400">✓</span>
           <span>
             ترجیحاً از پس‌زمینه سفید یا ساده استفاده کنید.
           </span>
         </li>
 
         <li className="flex items-start gap-2">
-          <span className="mt-1 text-emerald-600">✓</span>
+          <span className="mt-1 text-emerald-600 dark:text-emerald-400">✓</span>
           <span>
             کل محصول باید در تصویر دیده شود و بخشی از آن از کادر خارج نباشد.
           </span>
         </li>
 
         <li className="flex items-start gap-2">
-          <span className="mt-1 text-emerald-600">✓</span>
+          <span className="mt-1 text-emerald-600 dark:text-emerald-400">✓</span>
           <span>
             از چند زاویه مختلف، جزئیات محصول و محتویات جعبه عکس بگیرید.
           </span>
         </li>
 
         <li className="flex items-start gap-2">
-          <span className="mt-1 text-emerald-600">✓</span>
+          <span className="mt-1 text-emerald-600 dark:text-emerald-400">✓</span>
           <span>
             از تصاویر واقعی، واضح و باکیفیت محصولی که عرضه می‌کنید استفاده کنید.
           </span>
         </li>
 
         <li className="flex items-start gap-2">
-          <span className="mt-1 text-red-500">×</span>
+          <span className="mt-1 text-red-500 dark:text-red-400">×</span>
           <span>
             از تصاویر تار، اسکرین‌شات، عکس‌های بی‌کیفیت و تصاویر دارای واترمارک یا نوشته تبلیغاتی استفاده نکنید.
           </span>
@@ -212,7 +214,7 @@ function ImageGuide() {
 
       <div className="mt-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3">
         <div className="flex items-start gap-2">
-          <span className="text-emerald-600">✦</span>
+          <span className="text-emerald-600 dark:text-emerald-400">✦</span>
 
           <p className="text-xs leading-6 text-[var(--color-text)]">
             نیازی به تغییر دستی اندازه عکس قبل از بارگذاری نیست.
@@ -250,6 +252,7 @@ export default function SupplierProductsPage() {
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [editingProductId, setEditingProductId] = useState(null);
+  const [editingProductHasLegacyPricing, setEditingProductHasLegacyPricing] = useState(false);
 
   const [editConfirmProduct, setEditConfirmProduct] =
     useState(null);
@@ -456,17 +459,19 @@ export default function SupplierProductsPage() {
       setForm(EMPTY_FORM);
       setFormError("");
       setEditingProductId(null);
+      setEditingProductHasLegacyPricing(false);
       return;
     }
 
+    const defaultCategoryId = categories[0]?.id ? String(categories[0].id) : "";
     setForm({
       ...EMPTY_FORM,
-      categoryId: categories[0]?.id
-        ? String(categories[0].id)
-        : "",
+      categoryId: defaultCategoryId,
+      categoryIds: defaultCategoryId ? [defaultCategoryId] : [],
     });
 
     setEditingProductId(null);
+    setEditingProductHasLegacyPricing(false);
     setFormError("");
     setNotice("");
     setShowForm(true);
@@ -508,6 +513,7 @@ export default function SupplierProductsPage() {
       }
 
       const product = data.product;
+      setEditingProductHasLegacyPricing(product.basePrice == null);
 
       const imageUrls = Array.isArray(product.images)
         ? product.images
@@ -529,6 +535,10 @@ export default function SupplierProductsPage() {
         basePrice: String(product.basePrice ?? ""),
         discount: String(product.discount ?? 0),
         categoryId: String(product.categoryId ?? ""),
+        categoryIds: Array.isArray(product.categoryAssignments) && product.categoryAssignments.length
+          ? product.categoryAssignments.map((item) => String(item.categoryId ?? item.category?.id ?? "")).filter(Boolean)
+          : [String(product.categoryId ?? "")].filter(Boolean),
+        audience: product.audience || "",
         image: product.image || gallery[0] || "",
         gallery,
         description: product.description || "",
@@ -800,6 +810,12 @@ export default function SupplierProductsPage() {
 
     setFormError("");
 
+    const isEditing = Boolean(editingProductId);
+    const preserveLegacyPricing =
+      isEditing &&
+      editingProductHasLegacyPricing &&
+      form.basePrice.trim() === "";
+
     const title = form.title.trim();
     const description = form.description.trim();
 
@@ -828,15 +844,17 @@ export default function SupplierProductsPage() {
       return;
     }
 
-    if (!Number.isSafeInteger(basePrice) || basePrice <= 0) {
+    if (
+      !preserveLegacyPricing &&
+      (!Number.isSafeInteger(basePrice) || basePrice <= 0)
+    ) {
       setFormError("قیمت پایه باید یک عدد صحیح و مثبت باشد.");
       return;
     }
 
     if (
-      !Number.isSafeInteger(discount) ||
-      discount < 0 ||
-      discount > 99
+      !preserveLegacyPricing &&
+      (!Number.isSafeInteger(discount) || discount < 0 || discount > 99)
     ) {
       setFormError("درصد تخفیف باید عددی بین صفر تا ۹۹ باشد.");
       return;
@@ -896,9 +914,9 @@ export default function SupplierProductsPage() {
 
     const payload = {
       title,
-      basePrice,
-      discount,
       categoryId,
+      categoryIds: [...new Set([String(categoryId), ...(form.categoryIds || []).map(String)])].filter(Boolean).map(Number),
+      audience: form.audience || null,
       image: mainImage,
       gallery,
       description,
@@ -907,7 +925,10 @@ export default function SupplierProductsPage() {
       variants: form.variants || { enabled: false, options: [], items: [] },
     };
 
-    const isEditing = Boolean(editingProductId);
+    if (!preserveLegacyPricing) {
+      payload.basePrice = basePrice;
+      payload.discount = discount;
+    }
 
     setSubmitting(true);
 
@@ -941,6 +962,7 @@ export default function SupplierProductsPage() {
       setShowForm(false);
       setFormError("");
       setEditingProductId(null);
+      setEditingProductHasLegacyPricing(false);
 
       setNotice(
         isEditing
@@ -1070,7 +1092,7 @@ export default function SupplierProductsPage() {
             {stockEditError && (
               <p
                 role="alert"
-                className="mt-3 rounded-lg bg-red-500/10 p-3 text-sm text-red-500"
+                className="mt-3 rounded-lg bg-red-500/10 p-3 text-sm text-red-500 dark:bg-red-500/15 dark:text-red-400"
               >
                 {stockEditError}
               </p>
@@ -1195,6 +1217,7 @@ export default function SupplierProductsPage() {
                   setForm((prev) => ({
                     ...prev,
                     categoryId: event.target.value,
+                    categoryIds: [...new Set([...(prev.categoryIds || []).map(String), event.target.value].filter(Boolean))],
                   }))
                 }
                 disabled={categoriesLoading}
@@ -1217,9 +1240,63 @@ export default function SupplierProductsPage() {
                 ))}
               </select>
 
+              <div className="mt-4">
+                <label className="mb-2 block text-sm font-medium">دسته‌بندی‌های دیگر</label>
+                <div className="max-h-56 space-y-1 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-2">
+                  {categories
+                    .filter((category) => String(category.id) !== String(form.categoryId))
+                    .map((category) => {
+                      const optionId = String(category.id);
+                      const checked = (form.categoryIds || []).map(String).includes(optionId);
+                      return (
+                        <label key={category.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm transition hover:bg-[var(--color-surface-2)]">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={categoriesLoading}
+                            onChange={(event) => setForm((prev) => {
+                              const selected = new Set(
+                                (prev.categoryIds || []).map(String).filter((id) => id !== String(prev.categoryId))
+                              );
+                              if (event.target.checked) selected.add(optionId);
+                              else selected.delete(optionId);
+                              return {
+                                ...prev,
+                                categoryIds: [...new Set([String(prev.categoryId), ...selected].filter(Boolean))],
+                              };
+                            })}
+                            className="h-4 w-4 accent-[var(--color-accent)]"
+                          />
+                          <span>{category.title}</span>
+                        </label>
+                      );
+                    })}
+                  {categories.length <= 1 && (
+                    <p className="px-2 py-3 text-xs text-[var(--color-text-muted)]">دستهٔ دیگری برای انتخاب وجود ندارد.</p>
+                  )}
+                </div>
+                <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
+                  دستهٔ اصلی بالا به‌صورت خودکار حفظ می‌شود. با علامت‌زدن هر ردیف، محصول در آن دسته هم نمایش داده می‌شود.
+                </p>
+              </div>
+
+              <div className="mt-4">
+                <label className="mb-2 block text-sm font-medium">مناسب برای</label>
+                <select
+                  value={form.audience || ""}
+                  onChange={(event) => setForm((prev) => ({ ...prev, audience: event.target.value }))}
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm text-[var(--color-text)]"
+                >
+                  <option value="">تعیین نشده / کاربرد عمومی</option>
+                  <option value="MEN">مردانه</option>
+                  <option value="WOMEN">زنانه</option>
+                  <option value="SHARED">مشترک</option>
+                </select>
+              </div>
+
               {!categoriesLoading &&
                 categories.length === 0 && (
-                  <p className="mt-2 text-xs text-red-500">
+                  <p className="mt-2 text-xs text-red-500 dark:text-red-400">
                     دسته‌بندی‌ای برای انتخاب وجود ندارد. با مدیر
                     فروشگاه تماس بگیر.
                   </p>
@@ -1243,9 +1320,14 @@ export default function SupplierProductsPage() {
                   }))
                 }
                 placeholder="مثلاً ۱۵۰۰۰۰۰۰"
-                required
+                required={!editingProductHasLegacyPricing}
                 className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-accent)]"
               />
+              {editingProductHasLegacyPricing && (
+                <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
+                  این محصول با ساختار قیمت‌گذاری قدیمی ثبت شده است. برای حفظ قیمت فعلی، این فیلد را خالی بگذار؛ برای تغییر قیمت، قیمت پایه جدید را وارد کن.
+                </p>
+              )}
             </div>
 
             <div>
@@ -1259,6 +1341,7 @@ export default function SupplierProductsPage() {
                 max="99"
                 step="1"
                 value={form.discount}
+                disabled={editingProductHasLegacyPricing && form.basePrice.trim() === ""}
                 onChange={(event) =>
                   setForm((prev) => ({
                     ...prev,
@@ -1266,8 +1349,13 @@ export default function SupplierProductsPage() {
                   }))
                 }
                 placeholder="۰ تا ۹۹"
-                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-accent)]"
+                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-text)] outline-none focus:border-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-50"
               />
+              {editingProductHasLegacyPricing && form.basePrice.trim() === "" && (
+                <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
+                  برای تغییر تخفیف این محصول، ابتدا قیمت پایه جدید را وارد کن.
+                </p>
+              )}
             </div>
 
             <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-2)] p-3 sm:col-span-2">
@@ -1339,7 +1427,7 @@ export default function SupplierProductsPage() {
               placeholder="توضیحات کامل محصول را وارد کن..."
               rows={5}
               required
-              className="w-full resize-y rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm leading-7 text-[var(--color-text)] outline-none focus:border-[var(--color-accent)]"
+              className="w-full resize-y max-h-80 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm leading-7 text-[var(--color-text)] outline-none focus:border-[var(--color-accent)]"
             />
           </div>
 
@@ -1538,7 +1626,7 @@ export default function SupplierProductsPage() {
           {formError && (
             <p
               role="alert"
-              className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm leading-6 text-red-500"
+              className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm leading-6 text-red-500 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-400"
             >
               {formError}
             </p>
@@ -1651,7 +1739,7 @@ export default function SupplierProductsPage() {
       {error && (
         <p
           role="alert"
-          className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700"
+          className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400"
         >
           {error}
         </p>

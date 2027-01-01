@@ -92,12 +92,19 @@ export default function ProductPage({ product }) {
         )
         : productVariants.find((variant) => variant.isDefault) || productVariants[0] || null;
 
-    const gallery =
-        product?.images?.length > 0
-            ? product.images
-            : product?.image
-                ? [{ url: product.image }]
-                : [];
+    // Product.image is the primary image; ProductImage records contain only
+    // additional gallery images. Keep the primary image first and deduplicate URLs.
+    const gallery = [
+        product?.image,
+        ...(Array.isArray(product?.images)
+            ? product.images.map((image) =>
+                typeof image === "string" ? image : image?.url
+            )
+            : []),
+    ]
+        .filter((url) => typeof url === "string" && url.trim())
+        .filter((url, index, urls) => urls.indexOf(url) === index)
+        .map((url) => ({ url }));
 
     const currentImageUrl =
         selectedVariant?.image ||
@@ -110,11 +117,6 @@ export default function ProductPage({ product }) {
         loadedImageUrl === currentImageUrl;
 
     const slug = product?.slug;
-
-    useEffect(() => {
-        setSelectedOptions({});
-        setSelectedImage(0);
-    }, [productId]);
 
     useEffect(() => {
         const handleKey = (e) => {
@@ -395,13 +397,13 @@ export default function ProductPage({ product }) {
                 />
                 <div className="mb-16 grid grid-cols-1 gap-14 lg:grid-cols-[1.1fr_0.9fr]">
                     <div className="flex flex-col gap-3">
-                        <div className="card relative aspect-square overflow-hidden">
+                        <div className="card relative aspect-square overflow-hidden bg-[var(--color-surface-2)]">
                             {!imageLoaded && (
                                 <div className="absolute inset-0 animate-pulse bg-[var(--color-surface-2)]" />
                             )}
                             <div
                                 onClick={() => setLightboxOpen(true)}
-                                className="absolute inset-0 cursor-zoom-in"
+                                className="absolute inset-0 cursor-zoom-in bg-[var(--color-surface-2)]"
                             >
                                 <SafeImage
                                     src={currentImageUrl}
@@ -413,7 +415,7 @@ export default function ProductPage({ product }) {
                                         setLoadedImageUrl(currentImageUrl);
                                     }}
                                     className={`
-                                        scale-[1.06] object-cover hover:scale-[1.1] transition-all duration-500
+                                        object-contain p-4 transition-opacity duration-500 sm:p-6
                                         ${imageLoaded ? "opacity-100" : "opacity-0"}
                                     `}
                                 />
@@ -484,7 +486,7 @@ export default function ProductPage({ product }) {
                                             fill
                                             sizes="80px"
                                             loading="eager"
-                                            className="object-cover"
+                                            className="object-contain p-1"
                                         />
                                     </button>
                                 ))}
@@ -494,10 +496,7 @@ export default function ProductPage({ product }) {
 
                     <div className="flex flex-col gap-4">
                         <div>
-                            <span className="rounded-full bg-[var(--color-surface-2)] px-3 py-1 text-xs text-[var(--color-accent)]">
-                                {product.category?.title}
-                            </span>
-                            <h1 className="mt-3 text-4xl font-bold leading-relaxed">
+                            <h1 className="text-4xl font-bold leading-relaxed">
                                 {product.title}
                             </h1>
 
@@ -511,13 +510,23 @@ export default function ProductPage({ product }) {
                             )}
                         </div>
                         <div className="flex flex-wrap gap-2">
-                            {product.category?.title && product.category?.slug && (
+                            {(Array.isArray(product.categoryAssignments) && product.categoryAssignments.length
+                                ? product.categoryAssignments.map((assignment) => assignment.category).filter((category) => category?.title && category?.slug && category.isActive !== false)
+                                : product.category?.title && product.category?.slug ? [product.category] : []
+                            ).map((category) => (
                                 <Link
-                                    href={`/category/${product.category.slug}`}
+                                    key={category.id || category.slug}
+                                    href={"/category/" + encodeURIComponent(category.slug)}
                                     className="rounded-full bg-[var(--color-surface-2)] px-3 py-1 text-xs text-[var(--color-accent)] transition hover:opacity-80"
                                 >
-                                    {product.category.title}
+                                    {category.title}
                                 </Link>
+                            ))}
+
+                            {product.audience && (
+                                <span className="rounded-full bg-[var(--color-surface-2)] px-3 py-1 text-xs text-[var(--color-text-muted)]">
+                                    {{ MEN: "مردانه", WOMEN: "زنانه", SHARED: "مشترک" }[product.audience] || ""}
+                                </span>
                             )}
 
                             {product.brand?.title && product.brand?.slug && (
@@ -576,7 +585,7 @@ export default function ProductPage({ product }) {
                             </div>
                         </div>
 
-                        <p className="text-base leading-9 muted">{product.description}</p>
+                        <p className="max-h-[28rem] overflow-y-auto whitespace-pre-wrap break-words text-base leading-9 muted">{product.description}</p>
                         {product.tags?.length > 0 && (
                             <div className="flex flex-wrap gap-2">
 
@@ -649,11 +658,6 @@ export default function ProductPage({ product }) {
                                             </div>
                                         );
                                     })}
-                                    {selectedVariant && (
-                                        <p className="border-t border-[var(--color-border)] pt-3 text-xs text-[var(--color-text-muted)]">
-                                            کد کالا: <span dir="ltr">{selectedVariant.sku || selectedVariant.id}</span>
-                                        </p>
-                                    )}
                                 </div>
                             )}
 
@@ -707,7 +711,7 @@ export default function ProductPage({ product }) {
                                         quantity > MAX_QUANTITY_PER_ITEM
                                         ? "cursor-not-allowed border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-text-muted)]"
                                         : added
-                                            ? "bg-green-500 text-white"
+                                            ? "bg-green-700 text-white dark:bg-green-600"
                                             : "btn-primary text-white"
                                         }`}
                                 >
@@ -732,13 +736,13 @@ export default function ProductPage({ product }) {
                             </p>
 
                             {quantity > safeAvailableStock && safeAvailableStock > 0 && (
-                                <p className="text-sm text-amber-600">
+                                <p className="text-sm text-amber-600 dark:text-amber-400">
                                     تعداد انتخاب‌شده بیشتر از موجودی قابل خرید است. لطفاً تعداد را کاهش دهید.
                                 </p>
                             )}
 
                             {cartError && (
-                                <p className="text-sm text-red-500">
+                                <p className="text-sm text-red-500 dark:text-red-400">
                                     {cartError}
                                 </p>
                             )}
@@ -777,7 +781,7 @@ export default function ProductPage({ product }) {
                                     />
 
                                     {reviewError && (
-                                        <p className="mb-2 text-sm text-red-500">{reviewError}</p>
+                                        <p className="mb-2 text-sm text-red-500 dark:text-red-400">{reviewError}</p>
                                     )}
 
                                     <button
@@ -909,7 +913,7 @@ export default function ProductPage({ product }) {
                                             alt=""
                                             fill
                                             sizes="80px"
-                                            className="object-cover"
+                                            className="object-contain p-1"
                                         />
                                     </button>
                                 ))}

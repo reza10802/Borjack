@@ -13,6 +13,13 @@ import {
   syncProductVariants,
   ProductVariantInputError,
 } from "@/lib/product-variants";
+import {
+  normalizeProductAudience,
+  resolveProductCategoryIds,
+  validateProductCategoryIds,
+  syncProductCategoryAssignments,
+  ProductCategoryInputError,
+} from "@/lib/product-categories";
 
 const notFound = () =>
   NextResponse.json({ error: "محصول پیدا نشد" }, { status: 404 });
@@ -165,7 +172,6 @@ export async function PATCH(req, { params }) {
     if (isFullEdit) {
       const requiredFields = [
         "title",
-        "basePrice",
         "categoryId",
         "image",
         "gallery",
@@ -188,7 +194,7 @@ export async function PATCH(req, { params }) {
         specs,
       } = body;
 
-      const finalBasePrice = Number(basePrice);
+      const finalBasePrice = has(body, "basePrice") ? Number(basePrice) : null;
       const finalDiscount = Number(discount ?? 0);
       const finalCategoryId = Number(categoryId);
 
@@ -200,11 +206,6 @@ export async function PATCH(req, { params }) {
         !description.trim() ||
         typeof image !== "string" ||
         !image.trim() ||
-        !Number.isSafeInteger(finalBasePrice) ||
-        finalBasePrice <= 0 ||
-        !Number.isSafeInteger(finalDiscount) ||
-        finalDiscount < 0 ||
-        finalDiscount > 99 ||
         !Number.isSafeInteger(finalCategoryId) ||
         finalCategoryId <= 0
       ) {
@@ -218,19 +219,33 @@ export async function PATCH(req, { params }) {
       commissionPercentOverride =
         supplierPricingSettings?.commissionPercentOverride ?? null;
 
-      let pricing;
-
-      try {
-        pricing = calculateProductPricing({
-          basePrice: finalBasePrice,
-          discount: finalDiscount,
-          commissionPercentOverride,
-        });
-      } catch (error) {
-        if (error instanceof PricingError) {
-          return badRequest(error.message);
+      let pricing = null;
+      if (hasPricingChange) {
+        if (
+          !has(body, "basePrice") ||
+          !Number.isSafeInteger(finalBasePrice) ||
+          finalBasePrice <= 0 ||
+          !Number.isSafeInteger(finalDiscount) ||
+          finalDiscount < 0 ||
+          finalDiscount > 99
+        ) {
+          return badRequest(
+            "برای تغییر قیمت یا تخفیف، قیمت پایه معتبر و درصد تخفیف بین صفر تا ۹۹ وارد کنید."
+          );
         }
-        throw error;
+
+        try {
+          pricing = calculateProductPricing({
+            basePrice: finalBasePrice,
+            discount: finalDiscount,
+            commissionPercentOverride,
+          });
+        } catch (error) {
+          if (error instanceof PricingError) {
+            return badRequest(error.message);
+          }
+          throw error;
+        }
       }
 
       // تصویر اصلی جداگانه است؛ حداکثر ۸ تصویر گالری
@@ -265,14 +280,19 @@ export async function PATCH(req, { params }) {
       Object.assign(updateData, {
         title: title.trim(),
 
-        // تمام مقادیر مالی توسط موتور قیمت‌گذاری محاسبه می‌شوند.
-        basePrice: pricing.basePrice,
-        commissionPercent: pricing.commissionPercent,
-        price: pricing.price,
-        originalPrice: pricing.originalPrice,
-        discount: pricing.discount,
+        // قیمت محصولات قدیمی بدون قیمت پایه، در ویرایش محتوایی حفظ می‌شود.
+        ...(pricing
+          ? {
+              basePrice: pricing.basePrice,
+              commissionPercent: pricing.commissionPercent,
+              price: pricing.price,
+              originalPrice: pricing.originalPrice,
+              discount: pricing.discount,
+            }
+          : {}),
 
         categoryId: finalCategoryId,
+        ...(has(body, "audience") ? { audience: normalizeProductAudience(body.audience) } : {}),
         image: image.trim(),
         description: description.trim(),
 
@@ -372,6 +392,7 @@ export async function PATCH(req, { params }) {
         };
       }
 
+      let resolvedCategoryIds = null;
       if (isFullEdit) {
         const category = await tx.category.findUnique({
           where: {
@@ -383,6 +404,14 @@ export async function PATCH(req, { params }) {
         if (!category) {
           return { type: "CATEGORY_NOT_FOUND" };
         }
+
+        resolvedCategoryIds = await resolveProductCategoryIds(
+          tx,
+          id,
+          body.categoryIds,
+          updateData.categoryId
+        );
+        await validateProductCategoryIds(tx, resolvedCategoryIds);
 
         // اگر محصول قبلاً منتشر بوده، پس از تأیید مجدد منتشر شود.
         // اگر قبلاً برای بررسی رد شده، پرچم قبلی حفظ می‌شود.
@@ -397,6 +426,10 @@ export async function PATCH(req, { params }) {
         select: PRODUCT_DETAIL_SELECT,
       });
 
+      if (isFullEdit) {
+        await syncProductCategoryAssignments(tx, id, resolvedCategoryIds);
+      }
+
       if (has(body, "variants")) {
         const allowedAttributes = await getCategoryVariantAttributes(
           tx,
@@ -406,7 +439,7 @@ export async function PATCH(req, { params }) {
           body.variants,
           product,
           allowedAttributes,
-          commissionPercentOverride
+          commissionPercentOverride,
         );
         await syncProductVariants(tx, id, normalizedVariants);
         product = await tx.product.findUnique({
@@ -522,7 +555,7 @@ export async function PATCH(req, { params }) {
       code: error?.code,
     });
 
-    if (error instanceof ProductVariantInputError) {
+    if (error instanceof ProductVariantInputError || error instanceof ProductCategoryInputError) {
       return badRequest(error.message, error.status);
     }
 

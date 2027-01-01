@@ -12,6 +12,7 @@ export const PUBLIC_PRODUCT_SCALARS = {
   title: true,
   slug: true,
   categoryId: true,
+  audience: true,
   brandId: true,
   price: true,
   originalPrice: true,
@@ -72,7 +73,7 @@ export function toPublicCardProduct(product) {
       Number.isSafeInteger(stock) && Number.isSafeInteger(reservedStock)
         ? Math.max(0, stock - reservedStock)
         : 0,
-    image: product.images?.[0]?.url || product.image,
+    image: product.image || product.images?.[0]?.url,
     rating: product.rating,
     reviewCount: product.reviewCount,
     isWishlisted: false,

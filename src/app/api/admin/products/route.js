@@ -14,6 +14,13 @@ import {
   syncProductVariants,
   ProductVariantInputError,
 } from "@/lib/product-variants";
+import {
+  normalizeProductAudience,
+  normalizeProductCategoryIds,
+  validateProductCategoryIds,
+  syncProductCategoryAssignments,
+  ProductCategoryInputError,
+} from "@/lib/product-categories";
 
 // تبدیل امن پارامترهای صفحه‌بندی
 function toInt(value, fallback, min, max) {
@@ -118,6 +125,11 @@ export async function GET(req) {
             title: true,
           },
         },
+        categoryAssignments: {
+          include: {
+            category: { select: { id: true, title: true, slug: true, parentId: true } },
+          },
+        },
         images: true,
         specs: true,
         variants: { orderBy: [{ isDefault: "desc" }, { id: "asc" }] },
@@ -179,6 +191,8 @@ export async function POST(req) {
       basePrice,
       discount,
       categoryId,
+      categoryIds,
+      audience,
       image,
       gallery = [],
       description,
@@ -233,6 +247,11 @@ export async function POST(req) {
     const finalBasePrice = Number(basePrice);
     const finalDiscount = Number(discount ?? 0);
     const finalCategoryId = Number(categoryId);
+    const finalCategoryIds = normalizeProductCategoryIds(
+      categoryIds ?? [finalCategoryId],
+      finalCategoryId
+    );
+    const finalAudience = normalizeProductAudience(audience);
     const finalStock = Number(stock);
 
     if (
@@ -324,6 +343,7 @@ export async function POST(req) {
     const slug = await generateUniqueSlug(title);
 
     const product = await prisma.$transaction(async (tx) => {
+      await validateProductCategoryIds(tx, finalCategoryIds);
       const createdProduct = await tx.product.create({
         data: {
           title: title.trim(),
@@ -337,6 +357,7 @@ export async function POST(req) {
           commissionPercent: pricing.commissionPercent,
 
           categoryId: finalCategoryId,
+          audience: finalAudience,
           image: image.trim(),
           description: description.trim(),
           stock: finalStock,
@@ -361,6 +382,8 @@ export async function POST(req) {
         },
       });
 
+      await syncProductCategoryAssignments(tx, createdProduct.id, finalCategoryIds);
+
       if (Object.hasOwn(body, "variants")) {
         const allowedAttributes = await getCategoryVariantAttributes(
           tx,
@@ -370,7 +393,7 @@ export async function POST(req) {
           body.variants,
           createdProduct,
           allowedAttributes,
-          supplier?.commissionPercentOverride ?? null
+          supplier?.commissionPercentOverride ?? null,
         );
         await syncProductVariants(tx, createdProduct.id, normalizedVariants);
       }
@@ -380,6 +403,9 @@ export async function POST(req) {
         include: {
           category: {
             select: { id: true, title: true },
+          },
+          categoryAssignments: {
+            include: { category: { select: { id: true, title: true, slug: true, parentId: true } } },
           },
           images: true,
           specs: true,
@@ -430,7 +456,7 @@ export async function POST(req) {
       code: error?.code,
     });
 
-    if (error instanceof ProductVariantInputError) {
+    if (error instanceof ProductVariantInputError || error instanceof ProductCategoryInputError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
 

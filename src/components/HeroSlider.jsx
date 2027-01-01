@@ -15,7 +15,7 @@ import {
 
 const slides = [
   {
-    badge: "فروشگاه اینترنتی برجک",
+    badge: "خرید آسان",
     title: "خرید آنلاین کالاهای متنوع از برجک",
     desc:
       "محصولات مختلف را مشاهده کنید، مشخصات و قیمت آن‌ها را بررسی کنید و سفارش خود را آنلاین ثبت کنید.",
@@ -79,13 +79,9 @@ export default function HeroSlider() {
 
   return (
     <section
-      aria-label="معرفی فروشگاه اینترنتی برجک"
+      aria-label="پیشنهادهای برجک"
       className="relative my-8 h-[320px] overflow-hidden rounded-3xl border border-zinc-200/50 bg-white shadow-xl shadow-black/5 dark:border-zinc-700/50 dark:bg-[#1E2640] dark:shadow-black/30 sm:h-[420px] lg:my-10 lg:h-[520px]"
     >
-      <h1 className="absolute right-6 top-5 z-20 rounded-full border border-white/20 bg-black/15 px-3 py-1.5 text-xs font-bold text-white/95 backdrop-blur-sm sm:right-10 sm:top-6 sm:text-sm lg:right-20">
-        فروشگاه اینترنتی برجک (Borjak)
-      </h1>
-
       <Swiper
         modules={[Autoplay]}
         autoplay={{

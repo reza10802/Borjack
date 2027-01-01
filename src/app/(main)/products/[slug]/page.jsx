@@ -79,22 +79,17 @@ function getValidPrice(value) {
 }
 
 function getProductImages(product) {
-  const images = Array.isArray(product.images)
-    ? product.images
-        .map((image) => image?.url)
-        .filter(
-          (url) =>
-            typeof url === "string" &&
-            url.length > 0
+  // Product.image is the primary image. ProductImage records are additional images.
+  const imageList = [
+    product?.image,
+    ...(Array.isArray(product?.images)
+      ? product.images.map((image) =>
+          typeof image === "string" ? image : image?.url
         )
-    : [];
-
-  const imageList =
-    images.length > 0
-      ? images
-      : product.image
-        ? [product.image]
-        : [];
+      : []),
+  ].filter(
+    (url) => typeof url === "string" && url.trim()
+  );
 
   return [
     ...new Set(
@@ -343,7 +338,7 @@ export default async function Page({ params }) {
         }}
       />
 
-      <ProductClient product={product} />
+      <ProductClient key={product.id} product={product} />
     </>
   );
 }

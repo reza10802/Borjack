@@ -70,8 +70,9 @@ export async function PATCH(req, { params }) {
 
     const hasStatus = body.status !== undefined;
     const hasTrackingCode = body.trackingCode !== undefined;
+    const hasIssueNote = body.issueNote !== undefined;
 
-    if (!hasStatus && !hasTrackingCode) {
+    if (!hasStatus && !hasTrackingCode && !hasIssueNote) {
       return errorResponse(
         "هیچ تغییری برای ثبت ارسال نشده است",
       );
@@ -125,7 +126,7 @@ export async function PATCH(req, { params }) {
 
     let issueNote;
 
-    if (requestedStatus === FulfillmentStatus.ISSUE) {
+    if (hasIssueNote || requestedStatus === FulfillmentStatus.ISSUE) {
       if (typeof body.issueNote !== "string") {
         return errorResponse(
           "توضیح مشکل مرسوله الزامی است",
@@ -220,10 +221,28 @@ export async function PATCH(req, { params }) {
       const nextTrackingCode = hasTrackingCode
         ? trackingCode
         : current.trackingCode;
+      const nextIssueNote = hasIssueNote
+        ? issueNote
+        : current.issueNote;
+
+      if (hasIssueNote && nextStatus !== FulfillmentStatus.ISSUE) {
+        return {
+          error: "توضیح مشکل فقط برای مرسوله دارای مشکل قابل ویرایش است",
+          statusCode: 400,
+        };
+      }
+
+      if (nextStatus === FulfillmentStatus.ISSUE && !nextIssueNote) {
+        return {
+          error: "توضیح مشکل مرسوله الزامی است",
+          statusCode: 400,
+        };
+      }
 
       if (
         nextStatus === current.status &&
-        nextTrackingCode === current.trackingCode
+        nextTrackingCode === current.trackingCode &&
+        (!hasIssueNote || nextIssueNote === current.issueNote)
       ) {
         return {
           error: "اطلاعات مرسوله تغییری نکرده است",
@@ -263,7 +282,7 @@ export async function PATCH(req, { params }) {
         // ISSUE بعد از رسیدگی ادمین پاک می‌شود.
         updateData.issueNote =
           nextStatus === FulfillmentStatus.ISSUE
-            ? issueNote
+            ? nextIssueNote
             : null;
 
         updateData.handedOverAt = reachedCarrier
@@ -286,6 +305,11 @@ export async function PATCH(req, { params }) {
         if (!current.trackingCodeAddedAt) {
           updateData.trackingCodeAddedAt = now;
         }
+      }
+
+      // Allow editing the note without changing the existing ISSUE status.
+      if (hasIssueNote && !hasStatus) {
+        updateData.issueNote = issueNote;
       }
 
       const fulfillment = await tx.orderFulfillment.update({

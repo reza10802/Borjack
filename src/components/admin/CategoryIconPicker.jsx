@@ -116,6 +116,11 @@ export default function CategoryIconPicker({
   const totalIcons = iconNames.length;
   const pageSize = 60;
 
+  const updateQuery = (nextQuery) => {
+    setQuery(nextQuery);
+    setPage(1);
+  };
+
   const normalizedQuery = normalizeSearch(query);
 
   // در حالت جست‌وجوی خالی، کل کاتالوگ به ترتیب الفبا نمایش داده می‌شود.
@@ -155,10 +160,6 @@ export default function CategoryIconPicker({
     return matchingIcons.slice(start, start + pageSize);
   }, [matchingIcons, currentPage]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [query]);
-
   // تمرکز روی جست‌وجو هنگام باز شدن پنجره
   useEffect(() => {
     if (!isOpen) return;
@@ -178,6 +179,7 @@ export default function CategoryIconPicker({
       if (event.key === "Escape") {
         setIsOpen(false);
         setQuery("");
+        setPage(1);
       }
     };
 
@@ -194,7 +196,7 @@ export default function CategoryIconPicker({
 
     onChange?.(iconName);
     setIsOpen(false);
-    setQuery("");
+    updateQuery("");
   };
 
   // پاک کردن انتخاب
@@ -296,7 +298,7 @@ export default function CategoryIconPicker({
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               setIsOpen(false);
-              setQuery("");
+              updateQuery("");
             }
           }}
         >
@@ -338,7 +340,7 @@ export default function CategoryIconPicker({
                 type="button"
                 onClick={() => {
                   setIsOpen(false);
-                  setQuery("");
+                  updateQuery("");
                 }}
                 aria-label="بستن پنجره"
                 className="
@@ -367,7 +369,7 @@ export default function CategoryIconPicker({
                   ref={searchInputRef}
                   type="search"
                   value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+                  onChange={(event) => updateQuery(event.target.value)}
                   placeholder="مثلاً shirt، home، پوشاک، لوازم خانگی..."
                   dir="auto"
                   className="
@@ -553,7 +555,7 @@ export default function CategoryIconPicker({
 
                       onChange?.("");
                       setIsOpen(false);
-                      setQuery("");
+                      updateQuery("");
                     }}
                     disabled={disabled}
                     className="
@@ -570,7 +572,7 @@ export default function CategoryIconPicker({
                   type="button"
                   onClick={() => {
                     setIsOpen(false);
-                    setQuery("");
+                    updateQuery("");
                   }}
                   className="
                     rounded-lg border border-[var(--color-border)]

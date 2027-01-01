@@ -19,40 +19,29 @@ const quickLinks = [
 
 const socialLinks = [
   {
-    label: "اخبار و بروزرسانی",
-    href: "https://t.me/borjakhq",
-    icon: "telegram",
-    iconClass: "text-[#229ED9]",
-  },
-  {
-    label: "تبلیغات فروشندگان",
-    href: "https://t.me/borjakshop",
-    icon: "telegram",
-    iconClass: "text-[#229ED9]",
-  },
-  {
     label: "اینستاگرام",
     href: "https://www.instagram.com/borjaklab/",
-    icon: "instagram",
-    iconClass: "text-[#E4405F]",
+    iconSrc: "/icons/social/instagram.svg",
+  },
+  {
+    label: "تلگرام",
+    href: "https://t.me/borjakhq",
+    iconSrc: "/icons/social/telegram.svg",
   },
   {
     label: "فیسبوک",
     href: "https://www.facebook.com/borjaklab",
-    icon: "facebook",
-    iconClass: "text-[#1877F2]",
+    iconSrc: "/icons/social/facebook.svg",
   },
   {
     label: "واتساپ",
     href: "https://wa.me/BorjakSupport",
-    icon: "whatsapp",
-    iconClass: "text-[#25D366]",
+    iconSrc: "/icons/social/whatsapp.svg",
   },
   {
     label: "بله",
     href: "https://ble.ir/BorjakSupport",
-    icon: "bale",
-    iconClass: "text-[#00B894]",
+    iconSrc: "https://bale.ai/logo/bale_logo.svg",
   },
 ];
 
@@ -68,87 +57,6 @@ const phoneContacts = [
     href: "tel:+989038775616",
   },
 ];
-
-function SocialIcon({ type }) {
-  const sharedProps = {
-    viewBox: "0 0 24 24",
-    fill: "none",
-    xmlns: "http://www.w3.org/2000/svg",
-    "aria-hidden": true,
-    className: "h-[18px] w-[18px] shrink-0",
-  };
-
-  switch (type) {
-    case "instagram":
-      return (
-        <svg {...sharedProps}>
-          <rect
-            x="3"
-            y="3"
-            width="18"
-            height="18"
-            rx="5"
-            stroke="currentColor"
-            strokeWidth="2"
-          />
-          <circle
-            cx="12"
-            cy="12"
-            r="4"
-            stroke="currentColor"
-            strokeWidth="2"
-          />
-          <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" />
-        </svg>
-      );
-
-    case "facebook":
-      return (
-        <svg {...sharedProps} fill="currentColor">
-          <path d="M13.5 21v-8h2.7l.4-3h-3.1V8.1c0-.9.3-1.5 1.6-1.5h1.7V3.9c-.3 0-1.3-.1-2.4-.1-2.5 0-4.2 1.5-4.2 4.3V10H7.4v3h2.8v8h3.3Z" />
-        </svg>
-      );
-
-    case "telegram":
-      return (
-        <svg {...sharedProps} fill="currentColor">
-          <path d="M21.7 4.2 18.6 19c-.2 1.1-.9 1.3-1.8.8l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.2-8.3c.4-.4-.1-.6-.6-.3L6.1 12.4 1.2 10.9c-1.1-.3-1.1-1.1.2-1.6L20.5 2c.9-.3 1.6.2 1.2 2.2Z" />
-        </svg>
-      );
-
-    case "whatsapp":
-      return (
-        <svg {...sharedProps}>
-          <path
-            d="M20.1 11.8a8.1 8.1 0 0 1-12 7.1L3 20l1.2-4.9a8.1 8.1 0 1 1 15.9-3.3Z"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M9 8.2c.2-.4.4-.4.7-.4h.5c.2 0 .4.1.5.4l.8 1.8c.1.2.1.4 0 .6l-.6.7c-.2.2-.2.4-.1.6.5.9 1.2 1.6 2.1 2.1.2.1.4.1.6-.1l.8-.9c.2-.2.4-.2.6-.1l1.7.8c.3.1.4.3.4.5 0 .4-.2 1.2-.7 1.6-.5.4-1.1.6-1.8.5-1.1-.2-2.5-.8-3.9-2.1-1.2-1.1-2.1-2.5-2.3-3.6-.2-.9.2-1.8.7-2.4Z"
-            fill="currentColor"
-          />
-        </svg>
-      );
-
-    case "bale":
-      return (
-        <img
-          src="https://bale.ai/logo/bale_logo.svg"
-          alt=""
-          width="18"
-          height="18"
-          loading="lazy"
-          decoding="async"
-          className="h-[18px] w-[18px] shrink-0 object-contain"
-        />
-      );
-
-    default:
-      return null;
-  }
-}
 
 async function getFooterCategories() {
   try {
@@ -169,26 +77,8 @@ async function getFooterCategories() {
       ],
     });
 
-    const categoryMap = new Map(
-      categories.map((category) => [category.id, category])
-    );
-
-    // Do not link an active child whose parent chain is inactive or broken.
-    return categories.filter((category) => {
-      const visited = new Set();
-      let current = category;
-
-      while (current) {
-        if (visited.has(current.id)) return false;
-        visited.add(current.id);
-
-        if (current.parentId == null) return true;
-
-        current = categoryMap.get(current.parentId);
-      }
-
-      return false;
-    });
+    // The footer shows only active root categories; nested categories remain in the mega menu.
+    return categories.filter((category) => category.parentId == null).slice(0, 6);
   } catch (error) {
     console.error("Failed to load footer categories:", error);
     return [];
@@ -242,7 +132,7 @@ export default async function Footer() {
                 برجک در شبکه‌های اجتماعی
               </h3>
 
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap items-center gap-3">
                 {socialLinks.map((social) => (
                   <a
                     key={social.href}
@@ -251,12 +141,16 @@ export default async function Footer() {
                     rel="noopener noreferrer"
                     aria-label={social.label}
                     title={social.label}
-                    className="inline-flex min-h-10 items-center gap-2 rounded-full border border-zinc-200 bg-zinc-50 px-3 text-xs font-medium text-zinc-600 transition hover:-translate-y-0.5 hover:border-[var(--color-accent)] hover:bg-white hover:shadow-sm dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--color-accent)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] dark:border-zinc-700 dark:bg-zinc-800"
                   >
-                    <span className={social.iconClass}>
-                      <SocialIcon type={social.icon} />
-                    </span>
-                    <span>{social.label}</span>
+                    <Image
+                      src={social.iconSrc}
+                      alt=""
+                      width={24}
+                      height={24}
+                      unoptimized
+                      className="h-6 w-6 object-contain"
+                    />
                   </a>
                 ))}
               </div>
@@ -303,6 +197,11 @@ export default async function Footer() {
                   دسته‌بندی‌ای برای نمایش وجود ندارد.
                 </li>
               )}
+              <li>
+                <Link href="/#categories" className={footerLinkClass}>
+                  مشاهده همه دسته‌بندی‌ها
+                </Link>
+              </li>
             </ul>
           </nav>
 

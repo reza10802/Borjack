@@ -531,10 +531,10 @@ export default function Header() {
                 {megaMenuOpen && (
                     <div
                         id="products-mega-menu"
-                        className="absolute inset-x-0 top-full z-50 border-y border-zinc-200/80 bg-white/[0.98] shadow-2xl shadow-slate-900/10 backdrop-blur-2xl dark:border-zinc-700 dark:bg-[#171f33]/[0.98]"
+                        className="absolute left-1/2 top-full z-50 w-[min(1280px,calc(100vw-2rem))] -translate-x-1/2 rounded-b-3xl border border-zinc-200/80 bg-white/[0.98] shadow-2xl shadow-slate-900/10 backdrop-blur-2xl dark:border-zinc-700 dark:bg-[#171f33]/[0.98]"
                     >
                         <div className="container-page py-5 sm:py-7">
-                            <div className="grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-7">
+                            <div className="grid min-h-0 items-start gap-5 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-7">
                                 {/* Intro and all-products action */}
                                 <aside className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-[#1e2640] p-5 text-white sm:p-6">
                                     <div className="pointer-events-none absolute -left-12 -top-12 h-40 w-40 rounded-full bg-[var(--color-accent)]/20 blur-3xl" />
@@ -596,16 +596,16 @@ export default function Header() {
                                             ))}
                                         </div>
                                     ) : categoryTree.length > 0 ? (
-                                        <div className="grid max-h-[min(65vh,560px)] grid-cols-1 gap-3 overflow-y-auto pl-1 sm:grid-cols-2 xl:grid-cols-3">
+                                        <div className="grid min-h-0 items-start grid-cols-1 gap-3 pl-1 sm:grid-cols-2 xl:grid-cols-3">
                                             {categoryTree.map((category) => (
                                                 <article
                                                     key={category.id}
-                                                    className="min-w-0 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 transition hover:border-[var(--color-accent)] hover:shadow-md"
+                                                    className="flex max-h-[min(65vh,520px)] min-h-0 min-w-0 flex-col self-start overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 transition hover:border-[var(--color-accent)] hover:shadow-md"
                                                 >
                                                     <Link
                                                         href={getCategoryHref(category)}
                                                         onClick={closeNavigation}
-                                                        className="group flex min-h-11 items-center gap-2.5 rounded-xl px-1 py-1"
+                                                        className="group flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl px-1 py-1"
                                                     >
                                                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-surface-2)] text-[var(--color-primary)] transition group-hover:bg-[var(--color-accent)] group-hover:text-white dark:text-[var(--color-accent-light)]">
                                                             <CategoryIcon
@@ -619,11 +619,13 @@ export default function Header() {
                                                         <ArrowLeft className="h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition group-hover:-translate-x-1 group-hover:text-[var(--color-accent)]" />
                                                     </Link>
 
-                                                    <CategoryTreeLinks
-                                                        categories={category.children}
-                                                        onNavigate={closeNavigation}
-                                                        compact
-                                                    />
+                                                    <div className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
+                                                        <CategoryTreeLinks
+                                                            categories={category.children}
+                                                            onNavigate={closeNavigation}
+                                                            compact
+                                                        />
+                                                    </div>
                                                 </article>
                                             ))}
                                         </div>

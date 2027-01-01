@@ -3,7 +3,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import ProductCard from "@/components/ProductCard";
 
 import { prisma } from "@/lib/db";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 
 import { safeJsonLd } from "@/lib/json-ld";
 import {
@@ -53,7 +53,26 @@ async function getCategoryData(slug) {
     }),
   ]);
 
-  if (!category || !category.isActive) {
+  if (!category) {
+    const legacyRedirect = await prisma.categoryRedirect.findUnique({
+      where: { oldSlug: slug },
+      select: {
+        targetCategory: {
+          select: { slug: true },
+        },
+      },
+    });
+
+    if (legacyRedirect?.targetCategory?.slug) {
+      permanentRedirect(
+        `/category/${encodeURIComponent(legacyRedirect.targetCategory.slug)}`
+      );
+    }
+
+    return null;
+  }
+
+  if (!category.isActive) {
     return null;
   }
 
@@ -148,46 +167,29 @@ async function getCategoryData(slug) {
 
   const categoryIds = collectBranchIds(category.id);
 
-  // شمارش محصولات منتشرشده هر دسته
-  const productCounts = await prisma.product.groupBy({
-    by: ["categoryId"],
-    where: {
-      ...PUBLISHED_PRODUCT_WHERE,
-      categoryId: {
-        in: categoryIds,
-      },
-    },
-    _count: {
-      _all: true,
-    },
-  });
-
-  const productCountMap = new Map(
-    productCounts.map((item) => [
-      item.categoryId,
-      item._count._all,
-    ])
-  );
-
-  const getBranchProductCount = (rootId) => {
+  // Count each product once even if it is assigned to multiple categories in this branch.
+  const getBranchProductCount = async (rootId) => {
     const branchIds = collectBranchIds(rootId);
-
-    return branchIds.reduce(
-      (total, id) =>
-        total + (productCountMap.get(id) || 0),
-      0
-    );
+    return prisma.product.count({
+      where: {
+        ...PUBLISHED_PRODUCT_WHERE,
+        OR: [
+          { categoryId: { in: branchIds } },
+          { categoryAssignments: { some: { categoryId: { in: branchIds } } } },
+        ],
+      },
+    });
   };
 
   // تمام زیر‌دسته‌های فعال نمایش داده می‌شوند؛ حتی اگر فعلاً محصولی نداشته باشند.
-  const childCategories = (
-    childrenMap.get(category.id) || []
-  ).map((child) => ({
-    ...child,
-    productCount: getBranchProductCount(child.id),
-  }));
+  const childCategories = await Promise.all(
+    (childrenMap.get(category.id) || []).map(async (child) => ({
+      ...child,
+      productCount: await getBranchProductCount(child.id),
+    }))
+  );
 
-  const productCount = getBranchProductCount(category.id);
+  const productCount = await getBranchProductCount(category.id);
 
   return {
     category,
@@ -219,9 +221,10 @@ async function getProducts(categoryIds) {
   const products = await prisma.product.findMany({
     where: {
       ...PUBLISHED_PRODUCT_WHERE,
-      categoryId: {
-        in: categoryIds,
-      },
+      OR: [
+        { categoryId: { in: categoryIds } },
+        { categoryAssignments: { some: { categoryId: { in: categoryIds } } } },
+      ],
     },
     select: PUBLIC_CARD_SELECT,
     orderBy: {
@@ -432,7 +435,7 @@ export default async function CategoryPage({ params }) {
 
         {/* محصولات */}
         {products.length === 0 ? (
-          <div className="card py-16 text-center text-zinc-500">
+          <div className="card py-16 text-center text-zinc-500 dark:text-zinc-400">
             محصولی در این دسته وجود ندارد.
           </div>
         ) : (

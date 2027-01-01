@@ -38,6 +38,7 @@ export default function AdminOrdersPage() {
 
     updating,
     updateStatus,
+    refresh,
   } = useAdminOrders();
 
   return (
@@ -75,6 +76,7 @@ export default function AdminOrdersPage() {
         setSelectedOrder={setSelectedOrder}
         setNextStatus={setNextStatus}
         setConfirmOpen={setConfirmOpen}
+        onFulfillmentUpdated={refresh}
       />
 
       {pagination && (

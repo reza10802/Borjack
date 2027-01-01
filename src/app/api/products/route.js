@@ -213,10 +213,25 @@ export async function GET(req) {
       deletedAt: null,
     };
 
+    const audience = (searchParams.get("audience") || "").trim().toUpperCase();
+    if (audience) {
+      if (!["MEN", "WOMEN", "SHARED"].includes(audience)) {
+        return NextResponse.json({ error: "فیلتر مخاطب محصول معتبر نیست" }, { status: 400 });
+      }
+      where.audience = audience === "MEN" || audience === "WOMEN"
+        ? { in: [audience, "SHARED"] }
+        : audience;
+    }
+
     if (category) {
-      where.category = {
-        title: category,
-      };
+      where.AND = [
+        {
+          OR: [
+            { category: { title: category } },
+            { categoryAssignments: { some: { category: { title: category } } } },
+          ],
+        },
+      ];
     }
 
     if (brand) {
@@ -283,6 +298,18 @@ export async function GET(req) {
             title: {
               contains: term,
               mode: "insensitive",
+            },
+          },
+        },
+        {
+          categoryAssignments: {
+            some: {
+              category: {
+                title: {
+                  contains: term,
+                  mode: "insensitive",
+                },
+              },
             },
           },
         },
@@ -397,7 +424,7 @@ export async function GET(req) {
 
       return {
         ...publicProduct,
-        image: product.images?.[0]?.url || product.image,
+        image: product.image || product.images?.[0]?.url,
         availableStock,
         isWishlisted: user
           ? (wishlistItems?.length ?? 0) > 0

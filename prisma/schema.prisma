@@ -44,6 +44,12 @@ enum ProductReviewStatus {
   REJECTED
 }
 
+enum ProductAudience {
+  MEN
+  WOMEN
+  SHARED
+}
+
 enum TransactionStatus {
   PENDING
   SUCCESS
@@ -131,6 +137,7 @@ enum LogAction {
   CREATE_TASK
   UPDATE_TASK
   DELETE_TASK
+  MIGRATE_CATEGORIES
 }
 
 enum Priority {
@@ -273,9 +280,21 @@ model Category {
   updatedAt DateTime @updatedAt
 
   products Product[]
+  productCategories ProductCategory[]
+  redirects CategoryRedirect[]
 
   @@index([parentId, sortOrder])
   @@index([isActive, sortOrder])
+}
+
+model CategoryRedirect {
+  id               Int      @id @default(autoincrement())
+  oldSlug          String   @unique
+  targetCategoryId Int
+  targetCategory   Category @relation(fields: [targetCategoryId], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now())
+
+  @@index([targetCategoryId])
 }
 
 model Brand {
@@ -307,6 +326,18 @@ model ProductTag {
   @@id([productId, tagId])
 }
 
+// Additional product categories; Product.categoryId remains the primary category.
+model ProductCategory {
+  productId Int
+  categoryId Int
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([productId, categoryId])
+  @@index([categoryId, productId])
+}
+
 model Product {
   id         Int    @id @default(autoincrement())
   title      String
@@ -323,6 +354,8 @@ model Product {
   commissionPercent Int?
 
   category Category @relation(fields: [categoryId], references: [id])
+  categoryAssignments ProductCategory[]
+  audience ProductAudience?
 
   image       String
   description String

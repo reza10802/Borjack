@@ -130,15 +130,21 @@ export function normalizeVariantPayload(
     throw new ProductVariantInputError("حداقل یک و حداکثر پنج ویژگی انتخابی تعریف کنید.");
   }
 
+  const existingVariants = Array.isArray(fallback.variants)
+    ? fallback.variants
+    : [];
+  const existingOptionNames = existingVariants.flatMap((variant) =>
+    variant?.options && typeof variant.options === "object" && !Array.isArray(variant.options)
+      ? Object.keys(variant.options)
+      : []
+  );
   const allowedOptionNames = Array.isArray(allowedAttributes)
-    ? new Set(allowedAttributes.map((name) => cleanText(name, 60).toLocaleLowerCase("fa")))
+    ? new Set(
+        [...allowedAttributes, ...existingOptionNames]
+          .map((name) => cleanText(name, 60).toLocaleLowerCase("fa"))
+          .filter(Boolean)
+      )
     : null;
-
-  if (allowedOptionNames && allowedOptionNames.size === 0) {
-    throw new ProductVariantInputError(
-      "برای دسته‌بندی انتخاب‌شده هیچ ویژگی قابل انتخابی تعریف نشده است."
-    );
-  }
 
   const options = [];
   const optionNames = new Set();
@@ -195,6 +201,9 @@ export function normalizeVariantPayload(
 
   const seenCombinations = new Set();
   const seenSkus = new Set();
+  const existingByKey = new Map(
+    existingVariants.map((variant) => [variant.optionKey, variant])
+  );
 
   return input.items.map((raw, index) => {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -221,6 +230,7 @@ export function normalizeVariantPayload(
       throw new ProductVariantInputError("ترکیب تکراری در تنوع‌های محصول وجود دارد.");
     }
     seenCombinations.add(optionKey);
+    const previous = existingByKey.get(optionKey) || null;
 
     const sku = cleanText(raw.sku, 80) || null;
     if (sku) {
@@ -231,16 +241,25 @@ export function normalizeVariantPayload(
       seenSkus.add(skuKey);
     }
 
-    const basePrice = Number(raw.basePrice ?? fallback.basePrice);
-    const discount = Number(raw.discount ?? fallback.discount ?? 0);
+    const rawBasePrice = raw.basePrice == null ? "" : String(raw.basePrice).trim();
+    const inheritedBasePrice = previous?.basePrice ?? fallback.basePrice;
+    const basePrice = rawBasePrice
+      ? Number(rawBasePrice)
+      : inheritedBasePrice == null || inheritedBasePrice === ""
+        ? null
+        : Number(inheritedBasePrice);
+    const rawDiscountProvided =
+      raw.discount !== undefined &&
+      raw.discount !== null &&
+      String(raw.discount).trim() !== "";
+    const discount = Number(
+      rawDiscountProvided
+        ? raw.discount
+        : previous?.discount ?? fallback.discount ?? 0
+    );
     const stock = Number(raw.stock);
+    const image = cleanText(raw.image, 1000) || null;
 
-    if (!Number.isSafeInteger(basePrice) || basePrice <= 0 ||
-        basePrice > MAX_DB_INT) {
-      throw new ProductVariantInputError(
-        `قیمت پایه ترکیب شماره ${index + 1} معتبر نیست.`
-      );
-    }
     if (!Number.isSafeInteger(discount) || discount < 0 || discount > 99) {
       throw new ProductVariantInputError(
         `درصد تخفیف ترکیب شماره ${index + 1} باید بین صفر تا ۹۹ باشد.`
@@ -252,13 +271,60 @@ export function normalizeVariantPayload(
       );
     }
 
+    if (
+      !Number.isSafeInteger(basePrice) ||
+      basePrice <= 0 ||
+      basePrice > MAX_DB_INT
+    ) {
+      const previousPrice = Number(previous?.price);
+      const previousOriginalPrice = Number(previous?.originalPrice);
+      const previousDiscount = Number(previous?.discount ?? 0);
+
+      // Preserve historical customer-facing prices when an existing variant
+      // predates the supplier-base-price model. New combinations still need
+      // an explicit base price before they can be sold.
+      if (
+        previous &&
+        previous.basePrice == null &&
+        Number.isSafeInteger(previousPrice) &&
+        previousPrice > 0 &&
+        Number.isSafeInteger(previousOriginalPrice) &&
+        previousOriginalPrice > 0 &&
+        previousOriginalPrice <= MAX_DB_INT
+      ) {
+        if (discount !== previousDiscount) {
+          throw new ProductVariantInputError(
+            `برای تغییر تخفیف ترکیب شماره ${index + 1}، ابتدا قیمت پایه آن را وارد کنید.`
+          );
+        }
+
+        return {
+          optionKey,
+          options: selected,
+          sku,
+          image,
+          basePrice: null,
+          commissionPercent: previous.commissionPercent ?? null,
+          price: previousPrice,
+          originalPrice: previousOriginalPrice,
+          discount: previousDiscount,
+          stock,
+          isDefault: false,
+          isActive: raw.isActive !== false,
+        };
+      }
+
+      throw new ProductVariantInputError(
+        `قیمت پایه ترکیب شماره ${index + 1} معتبر نیست.`
+      );
+    }
+
     const pricing = calculateVariantPricing(
       basePrice,
       discount,
       "قیمت ترکیب شماره " + (index + 1),
       commissionPercentOverride
     );
-    const image = cleanText(raw.image, 1000) || null;
 
     return {
       optionKey,

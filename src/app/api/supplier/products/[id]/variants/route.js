@@ -42,6 +42,17 @@ export async function POST(req, { params }) {
           id: true, title: true, categoryId: true, basePrice: true, commissionPercent: true,
           price: true, originalPrice: true, discount: true, stock: true,
           reservedStock: true,
+          variants: {
+            select: {
+              optionKey: true,
+              options: true,
+              basePrice: true,
+              commissionPercent: true,
+              price: true,
+              originalPrice: true,
+              discount: true,
+            },
+          },
         },
       });
       if (!product) return { type: "NOT_FOUND" };
@@ -60,7 +71,7 @@ export async function POST(req, { params }) {
         body,
         product,
         allowedAttributes,
-        commissionPercentOverride
+        commissionPercentOverride,
       );
       const variants = await syncProductVariants(tx, productId, normalized);
       return { type: "UPDATED", product, variants };
